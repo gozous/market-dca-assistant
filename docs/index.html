@@ -722,7 +722,7 @@ function macroNoteBody(card, macro, payload){
     }
     case 'us_10y_real': {
       const nom = macro && macro.us_10y && Number.isFinite(macro.us_10y.value) ? macro.us_10y.value : null;
-      const be = (nom !== null && v !== null) ? `\n명목 10년물(${nom.toFixed(2)}%)에서 실질금리를 빼면 ${(nom - v).toFixed(2)}%p예요. 시장이 예상하는 앞으로 10년 평균 물가 상승률에 가까운 값이에요(참고 계산).` : '';
+      const be = (nom !== null && v !== null) ? `\n명목 10년물(${nom.toFixed(2)}%)에서 실질금리를 빼면 ${(nom - v).toFixed(2)}%p예요. ‘손익분기 인플레이션율’이라 부르는 값이에요. 시장 예상 물가와 비슷하게 움직이지만 같은 값은 아니고, 물가 위험 프리미엄과 거래 편의 차이도 섞여 있어요(참고 계산).` : '';
       return '물가 상승률을 뺀 10년 국채 금리예요(물가연동국채 TIPS 기준). 명목 금리가 같아도 실질금리가 높으면 주식에는 더 부담이에요. CAPE 이익수익률처럼 물가를 반영한 값과 비교할 때는 이 값이 맞아요.' + be + '\n점수 계산에는 쓰이지 않는 참고 지표예요.';
     }
     case 'dxy':
@@ -791,7 +791,9 @@ function macroAction(card, macro){
       return {text: '<b>대응 참고</b> · 공포가 큰 구간(VIX 30 이상)이에요.\n과거에는 이런 구간 뒤에 반등한 적도 많지만, 더 떨어진 적도 있어요. 한 번에 몰아서 사기보다 미리 정한 계획대로 나눠서 사고, 정기 매수는 그대로 유지하세요. 이 대시보드의 신호는 아직 검증 전이라 매수 비중을 바꾸는 근거로 쓰지는 않아요.', warn: true};
     }
     case 'hy_oas': {
-      if (v < 4) return {text: '<b>대응 참고</b> · 신용시장이 낙관적이에요(스프레드가 작음).\n작은 구간은 안심 신호이기도 하지만 위험이 가격에 덜 반영됐다는 뜻일 수도 있어요. 정기 매수를 유지하세요.', warn: false};
+      { const hp = Number(todayData && todayData.inputs && todayData.inputs.hy_3y_percentile);
+        if (v < 4 && Number.isFinite(hp) && hp >= 90) return {text: `<b>대응 참고</b> · 스프레드 수준은 4%p 미만이지만, 최근 3년 중에서는 높은 편이에요(백분위 ${hp.toFixed(0)}).\n하이일드 쪽에서 위험 회피가 먼저 나타나는 중일 수 있어요. 3년치 자료라 더 긴 기간과는 비교하지 못해요. 정기 매수를 유지하세요.`, warn: true}; }
+      if (v < 4) return {text: '<b>대응 참고</b> · 신용시장이 낙관적이에요.\n작은 구간은 안심 신호이기도 하지만 위험이 가격에 덜 반영됐다는 뜻일 수도 있어요. 정기 매수를 유지하세요.', warn: false};
       if (v < 6) return {text: '<b>대응 참고</b> · 보통 수준이에요.\n특별히 바꿀 점은 없어요.', warn: false};
       if (v < 8) return {text: '<b>대응 참고</b> · 스프레드가 확대되는 경계 구간이에요.\n기업 자금 사정이 나빠지고 있다는 신호일 수 있어요. 정기 매수는 유지하고, 빚을 내서 투자하고 있다면 부담이 감당 가능한지 점검하세요.', warn: true};
       return {text: '<b>대응 참고</b> · 스프레드가 신용 위기 수준으로 확대됐어요(8%p 이상).\n보통 시장이 크게 흔들릴 때 나타나요. 변동성이 매우 커질 수 있으니 빚을 내서 하는 투자와 단기 자금의 투자 비중을 점검하고, 정기 매수는 계획대로 유지하세요.', warn: true};
@@ -965,7 +967,7 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-11-29.2';
+const APP_VERSION = '2026-11-30.1';
 function fmtKst(iso){
   const t = new Date(iso); if (isNaN(t)) return '—';
   const p = new Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}).formatToParts(t)
@@ -1600,11 +1602,11 @@ function marketRead(d){
   const cp = sig.R1 || {};
   if (num(cp.value) !== null) add('val', '밸류에이션(CAPE)', '주가가 비싼 정도', cp.value >= 90 ? 's2' : (cp.value >= 70 ? 's1' : 's0'), `백분위 ${cp.value.toFixed(0)}(최근 30년 기준, 높을수록 비쌈)`);
   else add('val', '밸류에이션(CAPE)', '주가가 비싼 정도', 'sn', '값을 받지 못해 판단하지 않아요');
-  /* 주식 이익수익률 vs 국채 금리 */
+  /* CAPE 이익수익률(1/CAPE) vs 국채 금리 */
   const cv = num(id.cape_percentile && id.cape_percentile.value);
   if (cv !== null && cv > 0 && num(t10.value) !== null && fresh(t10.date)) {
     const ey = 100 / cv;
-    add('ey', '주식 vs 국채', '이익수익률(1/CAPE)과 금리', 'si', `주식 이익수익률 약 ${ey.toFixed(1)}%(CAPE ${cv.toFixed(1)}, ${esc((id.cape_percentile.date || ''))}월) ${num((mc.us_10y_real||{}).value) !== null && fresh((mc.us_10y_real||{}).date) ? `· 10년 실질금리(TIPS) ${mc.us_10y_real.value.toFixed(2)}% → 이익수익률이 실질금리보다 ${Math.abs(mc.us_10y_real.value - ey).toFixed(1)}%p ${ey >= mc.us_10y_real.value ? '높아요' : '낮아요'}. 둘 다 물가를 뺀 값이라 비교가 맞아요(CAPE 기반 참고 비교이고 정식 위험프리미엄은 아니에요). 등급 판정은 하지 않아요` : `· 10년 국채(명목) ${t10.value.toFixed(2)}% → 숫자상 국채가 ${(t10.value - ey).toFixed(1)}%p ${t10.value >= ey ? '더 높아요' : '더 낮아요'}. 다만 CAPE 이익수익률은 물가를 반영한 값에 가깝고 국채 금리는 명목 금리라서 정확한 비교는 아니에요(실질금리 값을 받지 못했어요). 등급 판정은 하지 않아요`}`);
+    add('ey', '주식 vs 국채', 'CAPE 이익수익률과 실질금리', 'si', `CAPE 이익수익률 약 ${ey.toFixed(1)}%(CAPE ${cv.toFixed(1)}, ${esc((id.cape_percentile.date || ''))}월) ${num((mc.us_10y_real||{}).value) !== null && fresh((mc.us_10y_real||{}).date) ? `· 10년 실질금리(TIPS) ${mc.us_10y_real.value.toFixed(2)}% → 이익수익률이 실질금리보다 ${Math.abs(mc.us_10y_real.value - ey).toFixed(1)}%p ${ey >= mc.us_10y_real.value ? '높아요' : '낮아요'}. 둘 다 물가를 뺀 값이라 비교가 맞아요(CAPE 기반 참고 비교이고 정식 위험프리미엄은 아니에요). 등급 판정은 하지 않아요` : `· 10년 국채(명목) ${t10.value.toFixed(2)}% → 숫자상 국채가 ${(t10.value - ey).toFixed(1)}%p ${t10.value >= ey ? '더 높아요' : '더 낮아요'}. 다만 CAPE 이익수익률은 물가를 반영한 값에 가깝고 국채 금리는 명목 금리라서 정확한 비교는 아니에요(실질금리 값을 받지 못했어요). 등급 판정은 하지 않아요`}`);
   }
   /* 심리 */
   const fg = id.fear_greed || {};

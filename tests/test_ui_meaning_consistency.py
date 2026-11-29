@@ -67,3 +67,11 @@ def test_equity_vs_bond_row_uses_real_yield_when_available(page):
     def without(d):
         d["price_snapshot"]["macro"].pop("us_10y_real", None)
     assert "정확한 비교는 아니에요" in read(page, without)["ey"]
+
+
+def test_high_yield_card_is_not_called_optimistic_when_percentile_is_high(page):
+    def card(hy_pct):
+        return page.evaluate("""([v, p]) => { const old = todayData; todayData = {inputs: {hy_3y_percentile: p}};
+            const r = macroAction({key: 'hy_oas'}, {hy_oas: {value: v, series: [v, v]}}); todayData = old; return r.text; }""", [3.77, hy_pct])
+    assert "낙관적" not in card(97) and "높은 편" in card(97)
+    assert "낙관적" in card(40)
