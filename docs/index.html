@@ -953,7 +953,7 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-11-27.3';
+const APP_VERSION = '2026-11-29.1';
 function fmtKst(iso){
   const t = new Date(iso); if (isNaN(t)) return '—';
   const p = new Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}).formatToParts(t)
@@ -1019,7 +1019,7 @@ function localCompute(inputs){
     `· 낙폭 10% 이상 → +20%p\n· 낙폭 20% 이상 → +50%p\n· 낙폭 30% 이상 → +100%p (구간끼리 더하지 않고 해당 구간 값 하나만 적용)`;
   const valLabel = cape<20 ? '꽤 저렴한 편' : cape<40 ? '다소 저렴한 편' : cape<60 ? '평균 근처' : cape<80 ? '다소 비싼 편' : '비싼 편';
   const valText =
-    `CAPE(Shiller PE)의 백분위가 ${Math.round(cape)}예요. CAPE는 주가를 물가 반영 10년 평균 이익으로 나눈 값이라 클수록 비싸다는 뜻이에요. 백분위 ${Math.round(cape)}는 최근 30년 월별 값 100개 중 ${Math.round(cape)}개가 지금보다 낮거나 같았다는 뜻이고, ${valLabel}이에요.\n` +
+    `CAPE(Shiller PE)의 백분위가 ${Math.round(cape)}예요. CAPE는 주가를 물가 반영 10년 평균 이익으로 나눈 값이라 클수록 비싸다는 뜻이에요. 백분위 ${Math.round(cape)}는 최근 30년 월별 값을 줄 세웠을 때 약 ${Math.round(cape)}%가 지금보다 낮거나 같았다는 뜻이고, ${valLabel}이에요.\n` +
     `점수 ${f1(pVal)}/20 · 싸면 점수가 높아요(백분위 0이면 20점, 100이면 0점).\n§` +
     `${cape>=90 ? '고평가권 경고 기준(90) 이상이에요. ' : ''}비싸다고 곧 하락한다는 뜻은 아니고, 장기 기대수익을 가늠하는 참고 지표예요.`;
   const fgState = fg<=24?'극단적 공포':fg<=44?'공포':fg<=55?'중립':fg<=75?'탐욕':'극단적 탐욕';
@@ -1029,7 +1029,7 @@ function localCompute(inputs){
     `${fg>=80 ? '과열(탐욕 80 이상) 경고 기준에 해당해요. ' : ''}CNN에서 값을 받지 못하면 VIX로 추정하거나 중립값으로 채우지 않아요. 이 항목을 "조회 실패"로 표시하고 종합 점수도 계산하지 않아요.`;
   const rateLabel = spread<30 ? '안정적인 편' : spread<60 ? '보통 수준' : spread<80 ? '다소 불안한 편' : '불안한 편';
   const rateText =
-    `회사채 신용 스프레드의 백분위가 ${Math.round(spread)}예요. 여기서는 무디스 Baa 등급(투자등급 중 가장 낮은 단계) 회사채 금리가 미국 10년 국채 금리보다 얼마나 더 높은지(BAA10Y)를 써요. 커질수록(스프레드 확대) 투자자들이 위험을 크게 본다는 뜻이에요. 백분위 ${Math.round(spread)}는 1986년 이후 매일 값 100개 중 ${Math.round(spread)}개가 지금보다 낮거나 같았다는 뜻이고, 신용시장은 ${rateLabel}이에요. 하이일드(HY)가 아니라 투자등급 채권 지표이고, HY는 FRED가 3년치만 제공해서 아래에 참고로 같이 보여줘요.\n` +
+    `회사채 신용 스프레드의 백분위가 ${Math.round(spread)}예요. 여기서는 무디스 Baa 등급(투자등급 중 가장 낮은 단계) 회사채 금리가 미국 10년 국채 금리보다 얼마나 더 높은지(BAA10Y)를 써요. 커질수록(스프레드 확대) 투자자들이 위험을 크게 본다는 뜻이에요. 백분위 ${Math.round(spread)}는 1986년 이후 매일 값을 줄 세웠을 때 약 ${Math.round(spread)}%가 지금보다 낮거나 같았다는 뜻이고, 신용시장은 ${rateLabel}이에요. 하이일드(HY)가 아니라 투자등급 채권 지표이고, HY는 FRED가 3년치만 제공해서 아래에 참고로 같이 보여줘요.\n` +
     `점수 ${f1(pRate)}/10 · 스프레드가 클수록(신용이 불안할수록) 점수가 높아요. 위기 때 가격이 싸지는 경향 때문이에요. 점수가 높다는 건 시장이 좋다는 뜻이 아니라 불안하다는 뜻이에요(0이면 0점, 100이면 10점).\n§` +
     `${spread>=90 ? '신용 스트레스 경고 기준(90) 이상이에요. ' : ''}불안이 더 커질 수도 있어서, 점수가 높다고 바닥이라는 뜻은 아니에요.`;
   const macroState = ism<=-12.5 ? '뚜렷한 위축' : ism<0 ? '위축' : ism<12.5 ? '확장' : '뚜렷한 확장';
@@ -1592,7 +1592,7 @@ function marketRead(d){
   const cv = num(id.cape_percentile && id.cape_percentile.value);
   if (cv !== null && cv > 0 && num(t10.value) !== null && fresh(t10.date)) {
     const ey = 100 / cv;
-    add('ey', '주식 vs 국채', '이익수익률(1/CAPE)과 금리', 'si', `주식 이익수익률 약 ${ey.toFixed(1)}%(CAPE ${cv.toFixed(1)}, ${esc((id.cape_percentile.date || ''))}월) · 10년 국채 ${t10.value.toFixed(2)}% → 국채가 ${(t10.value - ey).toFixed(1)}%p ${t10.value >= ey ? '더 높아요' : '더 낮아요'}(주식이 싸졌는지 비싸졌는지 보는 참고, 등급 판정은 하지 않아요)`);
+    add('ey', '주식 vs 국채', '이익수익률(1/CAPE)과 금리', 'si', `주식 이익수익률 약 ${ey.toFixed(1)}%(CAPE ${cv.toFixed(1)}, ${esc((id.cape_percentile.date || ''))}월) · 10년 국채 ${t10.value.toFixed(2)}% → 숫자상 국채가 ${(t10.value - ey).toFixed(1)}%p ${t10.value >= ey ? '더 높아요' : '더 낮아요'}. 다만 CAPE 이익수익률은 물가를 반영한 값에 가깝고 국채 금리는 명목 금리라서, 정확한 비교는 아니에요(실질금리 자료는 아직 없어요). 등급 판정은 하지 않아요`);
   }
   /* 심리 */
   const fg = id.fear_greed || {};
@@ -1616,16 +1616,18 @@ function marketRead(d){
   }
   const cvM = num(id.cape_percentile && id.cape_percentile.value);
   if (items.find(x => x.key === 'rate' && x.level !== 'sn')) {
-    if (cvM !== null && cvM > 0) { const eyM = 100 / cvM, gap = t10.value - eyM;
-      MEAN.rate = gap > 0 ? `10년 국채가 주식 이익수익률(약 ${f1m(eyM)}%)보다 ${f1m(gap)}%p 높아요. 현금·채권 이자가 상대적으로 높은 구간이라, 서둘러 현금을 줄여야 할 근거는 약해요.`
-        : `10년 국채가 주식 이익수익률(약 ${f1m(eyM)}%)보다 ${f1m(-gap)}%p 낮아요. 주식의 상대 매력이 큰 구간이에요.`; }
+    { const chR = last(t10.series, 20) !== null ? t10.value - last(t10.series, 20) : null;
+      MEAN.rate = t10.value >= 5 ? '10년물이 5% 이상이에요. 금리가 높은 수준이라 성장주 가치평가에 부담이 될 수 있어요.'
+        : `5% 선까지 ${f1m(5 - t10.value)}%p 남았어요${chR !== null ? (chR <= -0.25 ? '. 한 달 새 뚜렷하게 내렸어요' : chR >= 0.25 ? '. 한 달 새 뚜렷하게 올랐어요' : '. 한 달 새 큰 변화는 없어요') : ''}. 5%를 넘기면 주의에 해당돼요.`; }
   }
   if (items.find(x => x.key === 'usd' && x.level !== 'sn')) {
     const p20d = last(dx.series, 20), chd = p20d ? (dx.value / p20d - 1) * 100 : null;
     if (chd !== null) MEAN.usd = chd >= 1.5 ? '달러 강세 흐름이에요. 달러 환전은 한 번에 하지 말고 나눠서 하세요.' : chd <= -1.5 ? '달러 약세 흐름이에요. 원화 환산 수익률에는 불리하지만, 환율 방향으로 거래 시점을 바꾸지는 마세요.' : '환율이 크게 움직이지 않아 환전 시점을 따로 정할 필요는 없어요.';
   }
+  const hyP = num(d.inputs && d.inputs.hy_3y_percentile), hyD = id.hy_3y_percentile || {};
   if (items.find(x => x.key === 'credit' && x.level !== 'sn')) {
-    MEAN.credit = cr.value >= 90 ? '신용 스트레스가 큰 구간이에요. 주가 하락이 신용 불안과 함께 오는 모습이에요.' : cr.value >= 70 ? '신용 시장이 불안해지는 중이에요.' : '신용 시장에는 스트레스가 없어요. 지금의 하락이 신용 위기와 함께 오는 모습은 아니에요.';
+    MEAN.credit = (hyP !== null && hyP >= 90 && cr.value < 70) ? `투자등급(Baa)은 안정적인데, 하이일드는 최근 3년 중 높은 편이에요(백분위 ${hyP.toFixed(0)}${hyD.month_ago_value !== undefined && num(hyD.value) !== null ? ', 한 달 전 ' + Number(hyD.month_ago_value).toFixed(2) + '→' + Number(hyD.value).toFixed(2) + '%p' : ''}). 신용 스트레스가 없다고 단정하기 어려워요. 하이일드는 3년치 자료라 더 긴 기간과 비교하지는 못해요.`
+      : cr.value >= 90 ? '신용 스트레스가 큰 구간이에요. 주가 하락이 신용 불안과 함께 오는 모습이에요.' : cr.value >= 70 ? '신용 시장이 불안해지는 중이에요.' : '신용 시장에는 스트레스가 없어요. 지금의 하락이 신용 위기와 함께 오는 모습은 아니에요.';
   }
   if (items.find(x => x.key === 'val' && x.level !== 'sn')) {
     MEAN.val = cp.value >= 90 ? '역사적으로 비싼 구간이에요. 하락했어도 아직 싸다고 보기 어려워서, ‘저점이니 공격적으로’의 근거로는 약해요.' : cp.value >= 70 ? '다소 비싼 편이에요. 하락했어도 싼 구간까지는 아니에요.' : '역사적으로 비싸지 않아, 하락 구간의 매수 부담이 상대적으로 작아요.';
@@ -1635,7 +1637,7 @@ function marketRead(d){
   const sumParts = [];
   if (num(r2.drawdown_pct) !== null) sumParts.push(r2.drawdown_pct >= 10 || r2.close < r2.sma200 ? `S&P 500은 하락 중(고점 대비 −${f1m(r2.drawdown_pct)}%)` : `S&P 500은 고점 부근(−${f1m(r2.drawdown_pct)}%)`);
   if (num(vx.value) !== null && fresh(vx.date)) sumParts.push(`변동성은 ${vx.value >= 30 ? '매우 높고' : vx.value >= 20 ? '높고' : '평소 수준이고'}(VIX ${f1m(vx.value)})`);
-  if (num(cr.value) !== null) sumParts.push(`신용 스트레스는 ${cr.value >= 70 ? '커지는 중이고' : '없고'}`);
+  if (num(cr.value) !== null) sumParts.push(`신용은 ${cr.value >= 70 ? '스트레스가 커지는 중이고' : (hyP !== null && hyP >= 90) ? '투자등급은 안정적이지만 하이일드는 높은 편이고' : '스트레스가 보이지 않고'}`);
   if (num(cp.value) !== null) sumParts.push(`밸류에이션은 ${cp.value >= 90 ? '역사적으로 비싼 편' : cp.value >= 70 ? '다소 비싼 편' : '비싸지 않은 편'}이에요`);
   const readLine = sumParts.length >= 2 ? sumParts.join(', ').replace(/, ([^,]*)$/, ', $1') + '.' : '';
   const readTail = MEAN.sp && r2.on !== true && !(r2.close >= r2.sma200) ? ' ' + MEAN.sp : '';
@@ -1834,7 +1836,7 @@ const GLOSS = [
   {k:'oas', t:'가산금리·스프레드(OAS)', m:['HY 스프레드','HY OAS','OAS','가산금리','스프레드'], d:'여기서는 하이일드 채권 금리가 미국 국채 금리보다 얼마나 더 높은지를 뜻해요(OAS는 옵션조정스프레드).\n예: 국채 4%, 하이일드 7%이면 3%p(300bp)예요. 클수록 투자자들이 위험을 크게 본다는 뜻이에요.', n:'"하이일드 스프레드 확대/축소", "신용 스프레드 급등"'},
   {k:'bp', t:'bp(베이시스포인트)', m:['bp'], d:'0.01%p예요. 100bp = 1%p. 금리 뉴스에서 "50bp 인하"는 금리를 0.5%p 내렸다는 뜻이에요.', n:'"25bp 인상", "스프레드 300bp"'},
   {k:'pp', t:'%p(퍼센트포인트)', m:['%p'], d:'퍼센트끼리의 차이예요. 4%에서 5%가 되면 1%p 오른 거예요(25% 오른 게 아니에요).', n:''},
-  {k:'pct', t:'백분위(percentile)', m:['백분위','percentile'], d:'과거 값 100개를 줄 세웠을 때 지금 값이 몇 번째인지예요. 백분위 76이면 과거 100개 중 76개가 지금보다 낮거나 같았고, 24개만 더 높았다는 뜻이에요.', n:'"역사적 상위 10% 수준"'},
+  {k:'pct', t:'백분위(percentile)', m:['백분위','percentile'], d:'과거 값을 작은 것부터 줄 세웠을 때 지금 값이 어디쯤인지를 0~100으로 나타낸 거예요. 백분위 76이면 과거 값의 약 76%가 지금보다 낮거나 같았고, 약 24%만 더 높았다는 뜻이에요.', n:'"역사적 상위 10% 수준"'},
   {k:'cape', t:'CAPE(Shiller PE)', m:['CAPE','Shiller PE'], d:'주가를 물가를 반영한 최근 10년 평균 이익으로 나눈 값이에요(경기조정 PER). 클수록 이익에 비해 주가가 비싸다는 뜻이에요. 로버트 실러 교수가 만들었어요.', n:'"실러 PER", "CAPE 고평가 논란"'},
   {k:'per', t:'PER(주가수익비율)', m:['PER'], d:'주가를 1주당 이익으로 나눈 값이에요. 클수록 이익에 비해 비싸다는 뜻이에요.', n:'"S&P500 PER 22배"'},
   {k:'dd', t:'낙폭(drawdown)', m:['낙폭','drawdown'], d:'최고가 대비 얼마나 떨어졌는지예요. 최고가 100에서 90이 되면 낙폭은 10%예요. 이 화면은 최근 1년(약 252거래일) 최고 종가를 기준으로 해요.', n:'"고점 대비 10% 하락"'},
