@@ -10,6 +10,7 @@
 로그를 꼭 확인할 것.
 """
 
+import math
 import os
 import re
 from typing import Optional
@@ -528,13 +529,21 @@ def fetch_yfinance_snapshot(ticker: str, period: str = "4mo", us_close_only: boo
         return None
 
 
-def fred_item_from_observations(obs, points: int = MACRO_SERIES_POINTS):
+def fred_item_from_observations(obs, points: int = MACRO_SERIES_POINTS, allow_nonpositive: bool = False):
     """FRED observations(최신순)에서 최신 유효값 + 최근 points개 추이를 만든다. 유효값이 없으면 None.
-    '.'(결측), 비정상 값(NaN/무한대/0 이하)은 건너뛴다."""
+    '.'(결측), 비정상 값(NaN/무한대/0 이하)은 건너뛴다. 실질금리처럼 음수가 정상인 계열은 allow_nonpositive=True로 NaN/무한대만 거른다."""
     good = []
     for o in obs or []:
         v, d = o.get("value"), o.get("date")
-        if v in (None, ".") or not d or not _finite_positive(v):
+        if v in (None, ".") or not d:
+            continue
+        if allow_nonpositive:
+            try:
+                if not math.isfinite(float(v)):
+                    continue
+            except (TypeError, ValueError):
+                continue
+        elif not _finite_positive(v):
             continue
         good.append((d, float(v)))
     if not good:
@@ -551,7 +560,7 @@ def fetch_macro_snapshot() -> dict:
     for key, ticker in (("usd_krw", "USDKRW=X"), ("dxy", "DX-Y.NYB")):
         item = fetch_yfinance_snapshot(ticker, "4mo")
         out[key] = item
-    for key, series_id in (("us_2y", "DGS2"), ("us_10y", "DGS10"), ("hy_oas", "BAMLH0A0HYM2")):
+    for key, series_id in (("us_2y", "DGS2"), ("us_10y", "DGS10"), ("us_10y_real", "DFII10"), ("hy_oas", "BAMLH0A0HYM2")):
         item = None
         rkey = f"macro:{key}"
         # FRED API key가 있는 경우에만 FRED를 사용한다. 날짜 포함 최신 관측값.
@@ -562,7 +571,7 @@ def fetch_macro_snapshot() -> dict:
                     "sort_order": "desc", "limit": 90,
                 }, timeout=15)
                 resp.raise_for_status()
-                item = fred_item_from_observations(resp.json().get("observations", []))
+                item = fred_item_from_observations(resp.json().get("observations", []), allow_nonpositive=(key == "us_10y_real"))
                 if item is None:
                     _note_fail(rkey, "FRED가 응답했지만 유효한 관측값이 없음", f"fetch_macro_snapshot({series_id})")
                 else:

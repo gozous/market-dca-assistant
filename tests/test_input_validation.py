@@ -151,3 +151,11 @@ def test_yfinance_snapshot_has_series(monkeypatch):
     item = ds.fetch_yfinance_snapshot("USDKRW=X")
     assert len(item["series"]) == 60 and item["series"][-1] == item["value"] == 1379.0
     assert item["series_start"] == idx[-60].date().isoformat() and item["date"] == idx[-1].date().isoformat()
+
+
+def test_fred_real_yield_allows_negative_but_default_rejects_it():
+    obs = [{"date": "2026-10-14", "value": "-0.35"}, {"date": "2026-10-13", "value": "-0.40"}]
+    assert ds.fred_item_from_observations(obs) is None
+    item = ds.fred_item_from_observations(obs, allow_nonpositive=True)
+    assert item["value"] == -0.35 and item["series"] == [-0.4, -0.35]
+    assert ds.fred_item_from_observations([{"date": "2026-10-14", "value": "nan"}], allow_nonpositive=True) is None

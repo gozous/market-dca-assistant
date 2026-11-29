@@ -439,6 +439,12 @@
         <div class="note" id="us10y-note"></div>
       </div>
       <div class="macro-chip">
+        <div class="lbl">미국 10년 실질금리 (TIPS)</div><div class="val" id="tips-val">—</div><div class="chg" id="tips-chg"></div>
+        <svg class="spark" id="tips-spark" viewBox="0 0 600 90" preserveAspectRatio="none"></svg>
+        <div class="spark-cap" id="tips-cap"></div>
+        <div class="note" id="tips-note"></div>
+      </div>
+      <div class="macro-chip">
         <div class="lbl">달러지수 (DXY)</div><div class="val" id="dxy-val">—</div><div class="chg" id="dxy-chg"></div>
         <svg class="spark" id="dxy-spark" viewBox="0 0 600 90" preserveAspectRatio="none"></svg>
         <div class="spark-cap" id="dxy-cap"></div>
@@ -634,7 +640,7 @@ function daysOld(isoDate){
   return Math.floor((Date.now() - d.getTime()) / 86400000);
 }
 const PRICE_MAX_AGE_DAYS = 4;  // 금요일 종가를 월요일에 보는 경우(3일)까지는 정상, 그 이상이면 갱신 누락 의심
-const MACRO_MAX_AGE_DAYS = {usd_krw:3, dxy:3, us_2y:7, us_10y:7, hy_oas:10, vix:4};  // vix는 가격과 같은 미국 장 달력이라 4일(연휴 직후 오탐 방지)
+const MACRO_MAX_AGE_DAYS = {usd_krw:3, dxy:3, us_2y:7, us_10y:7, us_10y_real:7, hy_oas:10, vix:4};  // vix는 가격과 같은 미국 장 달력이라 4일(연휴 직후 오탐 방지)
 function macroItemText(item, suffix, digits, maxAge){
   if (!item || !Number.isFinite(item.value)) return {text:'조회 실패', stale:true, title:'실제 관측값을 받지 못했습니다.'};
   const age = daysOld(item.date);
@@ -649,7 +655,7 @@ function macroItemText(item, suffix, digits, maxAge){
 function renderMacroSnapshot(payload){
   const macro = payload && payload.price_snapshot && payload.price_snapshot.macro;
   const defs = [
-    ['us2y-val','us_2y','%',2], ['us10y-val','us_10y','%',2], ['dxy-val','dxy','',2],
+    ['us2y-val','us_2y','%',2], ['us10y-val','us_10y','%',2], ['tips-val','us_10y_real','%',2], ['dxy-val','dxy','',2],
     ['usdkrw-val','usd_krw','',0], ['hy-val','hy_oas','%',2]
   ];
   defs.forEach(([id,key,suffix,digits])=>{
@@ -678,6 +684,7 @@ function renderMacroSnapshot(payload){
 const MACRO_CARDS = [
   {id:'us2y',   key:'us_2y',   digits:2, unit:'%',  kind:'diff'},
   {id:'us10y',  key:'us_10y',  digits:2, unit:'%',  kind:'diff'},
+  {id:'tips',   key:'us_10y_real', digits:2, unit:'%', kind:'diff'},
   {id:'dxy',    key:'dxy',     digits:2, unit:'',   kind:'pct'},
   {id:'usdkrw', key:'usd_krw', digits:0, unit:'',   kind:'pct'},
   {id:'vix',    key:'vix',     digits:2, unit:'',   kind:'pct'},
@@ -712,6 +719,11 @@ function macroNoteBody(card, macro, payload){
         ? `\n10년물−2년물 차이는 ${spread.toFixed(2)}%p로 마이너스(장단기 금리 역전)예요. 경기 둔화 신호로 자주 해석되지만 시점을 맞추진 못해요.`
         : `\n10년물−2년물 차이는 +${spread.toFixed(2)}%p로 정상(장기 금리가 더 높은) 상태예요.`;
       return '장기 시장금리의 기준이에요. 오르면 주식의 상대 매력이 떨어지고, 특히 성장주의 가치평가에 부담이 돼요.' + inv + '\n점수 계산에는 쓰이지 않는 참고 지표예요.';
+    }
+    case 'us_10y_real': {
+      const nom = macro && macro.us_10y && Number.isFinite(macro.us_10y.value) ? macro.us_10y.value : null;
+      const be = (nom !== null && v !== null) ? `\n명목 10년물(${nom.toFixed(2)}%)에서 실질금리를 빼면 ${(nom - v).toFixed(2)}%p예요. 시장이 예상하는 앞으로 10년 평균 물가 상승률에 가까운 값이에요(참고 계산).` : '';
+      return '물가 상승률을 뺀 10년 국채 금리예요(물가연동국채 TIPS 기준). 명목 금리가 같아도 실질금리가 높으면 주식에는 더 부담이에요. CAPE 이익수익률처럼 물가를 반영한 값과 비교할 때는 이 값이 맞아요.' + be + '\n점수 계산에는 쓰이지 않는 참고 지표예요.';
     }
     case 'dxy':
       return '달러가 유로, 엔 등 주요 통화 대비 얼마나 강한지 보여줘요. 오르면 달러 강세로, 신흥국 자금 유출과 원화 약세로 이어지는 경향이 있어요.\n점수 계산에는 쓰이지 않는 참고 지표예요.';
@@ -953,7 +965,7 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-11-29.1';
+const APP_VERSION = '2026-11-29.2';
 function fmtKst(iso){
   const t = new Date(iso); if (isNaN(t)) return '—';
   const p = new Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}).formatToParts(t)
@@ -1592,7 +1604,7 @@ function marketRead(d){
   const cv = num(id.cape_percentile && id.cape_percentile.value);
   if (cv !== null && cv > 0 && num(t10.value) !== null && fresh(t10.date)) {
     const ey = 100 / cv;
-    add('ey', '주식 vs 국채', '이익수익률(1/CAPE)과 금리', 'si', `주식 이익수익률 약 ${ey.toFixed(1)}%(CAPE ${cv.toFixed(1)}, ${esc((id.cape_percentile.date || ''))}월) · 10년 국채 ${t10.value.toFixed(2)}% → 숫자상 국채가 ${(t10.value - ey).toFixed(1)}%p ${t10.value >= ey ? '더 높아요' : '더 낮아요'}. 다만 CAPE 이익수익률은 물가를 반영한 값에 가깝고 국채 금리는 명목 금리라서, 정확한 비교는 아니에요(실질금리 자료는 아직 없어요). 등급 판정은 하지 않아요`);
+    add('ey', '주식 vs 국채', '이익수익률(1/CAPE)과 금리', 'si', `주식 이익수익률 약 ${ey.toFixed(1)}%(CAPE ${cv.toFixed(1)}, ${esc((id.cape_percentile.date || ''))}월) ${num((mc.us_10y_real||{}).value) !== null && fresh((mc.us_10y_real||{}).date) ? `· 10년 실질금리(TIPS) ${mc.us_10y_real.value.toFixed(2)}% → 이익수익률이 실질금리보다 ${Math.abs(mc.us_10y_real.value - ey).toFixed(1)}%p ${ey >= mc.us_10y_real.value ? '높아요' : '낮아요'}. 둘 다 물가를 뺀 값이라 비교가 맞아요(CAPE 기반 참고 비교이고 정식 위험프리미엄은 아니에요). 등급 판정은 하지 않아요` : `· 10년 국채(명목) ${t10.value.toFixed(2)}% → 숫자상 국채가 ${(t10.value - ey).toFixed(1)}%p ${t10.value >= ey ? '더 높아요' : '더 낮아요'}. 다만 CAPE 이익수익률은 물가를 반영한 값에 가깝고 국채 금리는 명목 금리라서 정확한 비교는 아니에요(실질금리 값을 받지 못했어요). 등급 판정은 하지 않아요`}`);
   }
   /* 심리 */
   const fg = id.fear_greed || {};
@@ -1717,6 +1729,7 @@ const SRC = {
   macro: {desc:'필라델피아 연은 제조업 조사의 현재 일반활동지수(월 단위, 0이 기준)를 FRED에서 받아요.',
           links:[A('FRED GACDFSA066MSFRBPHI', 'https://fred.stlouisfed.org/series/GACDFSA066MSFRBPHI')], note:'수집: FRED API'},
   us_2y:  {desc:'미국 국채 2년 만기 시장수익률(일별).', links:[A('FRED DGS2', 'https://fred.stlouisfed.org/series/DGS2')], note:'수집: FRED API'},
+  us_10y_real: {desc:'미국 국채 10년 물가연동(TIPS) 시장수익률(일별, 실질금리).', links:[A('FRED DFII10', 'https://fred.stlouisfed.org/series/DFII10')], note:'수집: FRED API'},
   us_10y: {desc:'미국 국채 10년 만기 시장수익률(일별).', links:[A('FRED DGS10', 'https://fred.stlouisfed.org/series/DGS10')], note:'수집: FRED API'},
   dxy:    {desc:'ICE 달러지수(DX-Y.NYB).', links:[A('Yahoo Finance DX-Y.NYB', 'https://finance.yahoo.com/quote/DX-Y.NYB/')], note:'수집: yfinance'},
   usd_krw:{desc:'원/달러 환율(USDKRW=X).', links:[A('Yahoo Finance USDKRW=X', 'https://finance.yahoo.com/quote/USDKRW%3DX/')], note:'수집: yfinance'},
@@ -1745,7 +1758,7 @@ function renderSources(){
     const el = ensureSrc(document.getElementById('exp-' + k), k);
     if (el) el.innerHTML = srcHtml(k, k === 'tech' ? (snap.sp500_date || '') : '');
   });
-  [['us2y', 'us_2y'], ['us10y', 'us_10y'], ['dxy', 'dxy'], ['usdkrw', 'usd_krw'], ['vix', 'vix'], ['hy', 'hy_oas']].forEach(([id, k]) => {
+  [['us2y', 'us_2y'], ['us10y', 'us_10y'], ['tips', 'us_10y_real'], ['dxy', 'dxy'], ['usdkrw', 'usd_krw'], ['vix', 'vix'], ['hy', 'hy_oas']].forEach(([id, k]) => {
     const el = ensureSrc(document.getElementById(id + '-cap'), k);
     if (el) el.innerHTML = srcHtml(k, dateOf(k));
   });
