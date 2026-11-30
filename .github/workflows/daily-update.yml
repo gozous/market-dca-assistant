@@ -38,6 +38,16 @@ jobs:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python3 scripts/compute_daily.py
 
+      # 기록 정합성 검사(시장일 중복·정렬·미래일·필수값·형식). 데이터를 고치지 않고 위반만 보고한다.
+      # 커밋은 그대로 진행하고(실패 이력 보존, 되돌리기는 git으로 가능), 위반이 있으면 마지막 스텝에서 잡을 빨간불로 끝낸다.
+      - name: Check history integrity
+        id: integrity
+        if: always()
+        continue-on-error: true
+        run: |
+          pip install pytest
+          python3 -m pytest tests/test_history_integrity.py -q
+
       - name: Commit updated data
         if: always()
         run: |
@@ -61,4 +71,10 @@ jobs:
         if: steps.compute.outcome == 'failure'
         run: |
           echo "::error::데이터 수집/계산 실패 - 공식 기록은 갱신되지 않았습니다. 위 'Run daily score computation' 로그를 확인하세요."
+          exit 1
+
+      - name: Fail job if history integrity check failed
+        if: steps.integrity.outcome == 'failure'
+        run: |
+          echo "::error::공식 기록 정합성 검사 실패 - 시장일 중복·정렬·미래일·필수값·형식 중 하나가 어긋났습니다. 위 'Check history integrity' 로그를 확인하세요."
           exit 1
