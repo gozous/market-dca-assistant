@@ -287,7 +287,7 @@
   </div>
 
   <div class="score-details" id="score-details" style="margin-top:16px;">
-    <div style="font-size:14px; padding:10px 0; color:var(--text);"><b>매수 점수와 참고 매수 비중</b> — 효과 미검증, 참고·연구용</div>
+    <div style="font-size:14px; padding:10px 0; color:var(--text);"><b>매수 점수와 참고 매수 비중</b> — 효과 미검증, 참고·연구용. 위 ‘지금 할 일’과 다르면 <b>위 ‘지금 할 일’을 따르세요</b>(아래 매수 비중은 실제 매수액을 바꾸지 않아요)</div>
   <div id="whatis"><b>이 점수는 이렇게 읽어요.</b> 점수가 <b style="display:inline">높을수록</b> 시장이 싸졌거나 불안하다(낙폭이 크고, 공포가 크고, 신용 스프레드가 커졌다)는 뜻이에요. 시장 상황이 좋다는 뜻이 아니에요. 남들이 겁먹을 때 싸게 사는 역발상 관점으로 만들었고, 실제 매수는 고정 DCA로 하고 이 점수는 참고용이에요. 점수에 쓰는 항목 중 하나라도 조회에 실패하면 중립값·추정값으로 메우지 않고 점수를 계산하지 않아요(산출 불가). 점선 밑줄 친 용어는 마우스를 올리거나(모바일은 눌러서) 설명을 볼 수 있어요.</div>
   <div class="hero-grid">
     <div class="panel gauge-panel">
@@ -392,7 +392,7 @@
     <div class="panel" id="limits-panel" style="margin-top:16px;">
     <div class="panel-label">한계 — 위 내용을 읽을 때 꼭 알아둘 점</div>
     <div class="notice" style="font-size:12px; line-height:1.8; color:var(--text-dim);">
-      1) 주의·경계 구간(낙폭 5%·10%, VIX 20·30, 10년물 5% 이상 또는 20거래일 +0.25·+0.5%p, 달러지수 20거래일 +1.5%·+3%, 백분위 70·90)과 대응 계획의 행동은 이 프로그램을 쓰는 분의 원칙에 맞춰 정한 기본값이고, 과거 검증을 거치지 않았어요.<br>
+      1) 주의·경계 구간(<span id="limits-th"></span>)과 대응 계획의 행동은 이 프로그램을 쓰는 분의 원칙에 맞춰 정한 기본값이고, 과거 검증을 거치지 않았어요.<br>
       2) 조정장 판정·신용 불안 판정의 과거 검증은 큰 하락 4번뿐이라 앞으로도 같다는 보장이 없어요. 현금 이자 0%, 거래비용·세금 제외, 과거 경제지표는 발표 당시 값이 아니라 나중에 수정된 값이에요. 규칙은 매주 첫 거래일 종가로 판정해 다음 거래일에 집행하는 방식으로 검증했어요(화면은 매일 상태를 보여줘요).<br>
       3) 이 프로그램은 뉴스, 연준 금리 전망, 실적·이벤트 일정을 읽지 못해요. 값이 5일 넘게 오래됐거나 없으면 판단하지 않아요.<br>
       4) 미래를 예측하는 것이 아니라 지금 상태를 정리한 AI 참고 자료이고 투자자문이 아니에요. 큰 결정은 자격 있는 전문가와 상의하세요.
@@ -641,6 +641,9 @@ function daysOld(isoDate){
   return Math.floor((Date.now() - d.getTime()) / 86400000);
 }
 const PRICE_MAX_AGE_DAYS = 4;  // 금요일 종가를 월요일에 보는 경우(3일)까지는 정상, 그 이상이면 갱신 누락 의심
+/* 표시용 임계값(검증된 값 아님). ①시장 상황, ③종합 박스, ③VIX 카드가 모두 이 값을 쓴다.
+   VIX 경계 28은 맨 위 '리스크 경고(VIX 과열)'가 쓰는 기준과 같다. */
+const TH = {VIX1: 20, VIX2: 28, DD1: 5, DD2: 10, RATE_LVL: 5, RATE_CH1: 0.25, RATE_CH2: 0.5, DXY1: 1.5, DXY2: 3, PCT1: 70, PCT2: 90, KRW: 3};
 const MACRO_MAX_AGE_DAYS = {usd_krw:3, dxy:3, us_2y:7, us_10y:7, us_10y_real:7, hy_oas:10, vix:4};  // vix는 가격과 같은 미국 장 달력이라 4일(연휴 직후 오탐 방지)
 function macroItemText(item, suffix, digits, maxAge){
   if (!item || !Number.isFinite(item.value)) return {text:'조회 실패', stale:true, title:'실제 관측값을 받지 못했습니다.'};
@@ -732,8 +735,8 @@ function macroNoteBody(card, macro, payload){
       return '1달러가 몇 원인지예요. 오르면 원화 약세라서, 같은 미국 주식을 사려면 더 많은 원화가 필요해요. 해외 자산의 원화 환산 수익률에 환율 변동이 그대로 반영돼요.\n점수 계산에는 쓰이지 않는 참고 지표예요.';
     case 'vix': {
       const cur = v !== null ? v : (Number.isFinite(currentVix) ? currentVix : null);  // 카드에 보이는 값과 같은 값을 쓴다
-      const st = cur === null ? '' : cur < 15 ? '안정' : cur < 20 ? '보통' : cur < 28 ? '불안' : cur < 30 ? '불안(과열 경고 기준 28 이상)' : '공포(30 이상, 과열 경고 기준 28 이상)';
-      return 'S&P 500 옵션이 반영하는 향후 한 달 변동성 기대치예요. 15 미만 안정, 15~20 보통, 20~30 불안, 30 이상은 공포가 큰 구간이에요. 28 이상이면 이 대시보드가 "VIX 과열" 경고를 띄워요.' +
+      const st = cur === null ? '' : cur < 15 ? '안정' : cur < 20 ? '보통' : cur < 28 ? '불안' : '공포(28 이상, ‘VIX 과열’ 경고 기준)';
+      return 'S&P 500 옵션이 반영하는 향후 한 달 변동성 기대치예요. 15 미만 안정, 15~20 보통, 20~28 불안, 28 이상은 공포가 큰 구간이고 이 대시보드가 "VIX 과열" 경고를 띄워요.' +
         (cur === null ? '' : `\n지금은 ${cur.toFixed(1)}로 "${st}" 구간이에요.`) +
         '\n점수에는 쓰이지 않고, "VIX 과열" 경고 판정에만 쓰여요. 조회에 실패하면 값을 만들어 채우지 않고 "조회 실패"로 표시해요.';
     }
@@ -798,8 +801,8 @@ function macroAction(card, macro){
     case 'vix': {
       if (v < 15) return {text: '<b>대응 참고</b> · 시장이 매우 안정적이에요.\n변동성이 낮을 때는 과신하기 쉬워요. 평소 계획대로 정기 매수만 유지하세요.', warn: false};
       if (v < 20) return {text: '<b>대응 참고</b> · 평소 수준의 변동성이에요.\n특별히 바꿀 점은 없어요. 정기 매수를 유지하세요.', warn: false};
-      if (v < 30) return {text: '<b>대응 참고</b> · 시장이 불안한 구간이에요.\n하락이 더 이어질 수 있어요. 정기 매수를 유지하되, 추가로 쓸 현금 여력과 비상금이 충분한지 점검하세요. 놀라서 파는 행동은 가장 흔한 실수예요.', warn: true};
-      return {text: '<b>대응 참고</b> · 공포가 큰 구간(VIX 30 이상)이에요.\n과거에는 이런 구간 뒤에 반등한 적도 많지만, 더 떨어진 적도 있어요. 한 번에 몰아서 사기보다 미리 정한 계획대로 나눠서 사고, 정기 매수는 그대로 유지하세요. 이 대시보드의 신호는 아직 검증 전이라 매수 비중을 바꾸는 근거로 쓰지는 않아요.', warn: true};
+      if (v < TH.VIX2) return {text: '<b>대응 참고</b> · 시장이 불안한 구간이에요.\n하락이 더 이어질 수 있어요. 정기 매수를 유지하되, 추가로 쓸 현금 여력과 비상금이 충분한지 점검하세요. 놀라서 파는 행동은 가장 흔한 실수예요.', warn: true};
+      return {text: '<b>대응 참고</b> · 공포가 큰 구간(VIX 28 이상, 맨 위 ‘VIX 과열’ 경고와 같은 기준)이에요.\n과거에는 이런 구간 뒤에 반등한 적도 많지만, 더 떨어진 적도 있어요. 한 번에 몰아서 사기보다 미리 정한 계획대로 나눠서 사고, 정기 매수는 그대로 유지하세요. 이 대시보드의 신호는 아직 검증 전이라 매수 비중을 바꾸는 근거로 쓰지는 않아요.', warn: true};
     }
     case 'hy_oas': {
       { const hp = Number(todayData && todayData.inputs && todayData.inputs.hy_3y_percentile);
@@ -817,28 +820,28 @@ function renderMacroStrategy(payload){
   if (!box) return;
   const macro = (payload && payload.price_snapshot && payload.price_snapshot.macro) || null;
   if (!macro) { box.className = ''; box.innerHTML = '<div class="hd">대응 참고 (종합)</div>매크로 데이터가 없어서 대응 참고를 표시하지 않아요.'; return; }
+  /* ① 시장 상황과 같은 기준·같은 계산(marketRead)을 쓴다. 매크로 항목(VIX·금리·달러·신용)의 단계는 ①과 항상 같다. */
+  const m = marketRead(payload), lvName = {s1: '주의', s2: '경계'};
   const alerts = [], unknown = [];
-  const vix = macroVal(macro, 'vix');
-  if (vix === null) unknown.push('VIX'); else if (vix >= 20) alerts.push(`VIX ${vix.toFixed(1)} (불안 이상)`);
-  const hy = macroVal(macro, 'hy_oas');
-  if (hy === null) unknown.push('HY 스프레드'); else if (hy >= 6) alerts.push(`HY 스프레드 ${hy.toFixed(2)}% (경계 이상)`);
+  const label = {vix: 'VIX', rate: '10년 금리', usd: '달러지수', credit: '신용(회사채)'};
+  (m ? m.items : []).filter(x => label[x.key]).forEach(x => {
+    if (x.level === 'sn') unknown.push(label[x.key]);
+    else if (x.level === 's1' || x.level === 's2') alerts.push({lv: x.level, t: `${label[x.key]} — ${lvName[x.level]} (${x.text.replace(/<[^>]+>/g, '')})`});
+  });
+  /* ③에만 있는 추가 항목(①에는 없음). 같은 어휘(주의)로 센다. */
   const t10 = macroVal(macro, 'us_10y'), t2 = macroVal(macro, 'us_2y');
-  if (t10 === null || t2 === null) unknown.push('장단기 금리'); else if (t10 - t2 < 0) alerts.push(`장단기 금리 역전 (${(t10 - t2).toFixed(2)}%p)`);
+  if (t10 === null || t2 === null) unknown.push('장단기 금리'); else if (t10 - t2 < 0) alerts.push({lv: 's1', t: `장단기 금리 역전 — 주의 (${(t10 - t2).toFixed(2)}%p)`});
   const fx = macroDelta(macro.usd_krw, 'pct');
-  if (macroVal(macro, 'usd_krw') === null) unknown.push('원/달러'); else if (fx !== null && fx >= 3) alerts.push(`원/달러 한 달 ${fx.toFixed(1)}% 상승 (원화 약세)`);
-  const dx = macroDelta(macro.dxy, 'pct');
-  if (dx !== null && dx >= 1.5) alerts.push(`달러지수 한 달 +${dx.toFixed(1)}% 상승`);
-  if (t10 !== null && t10 >= 5) alerts.push(`10년 금리 ${t10.toFixed(2)}% (5% 이상)`);
-  const d10 = macroDelta(macro.us_10y, 'diff');
-  if (d10 !== null && d10 >= 0.25) alerts.push(`10년 금리 한 달 +${d10.toFixed(2)}%p`);
-  const n = alerts.length;
-  const head = n === 0 ? (unknown.length ? '조회된 항목에서는 경계할 매크로 신호가 없어요.' : '지금은 경계할 매크로 신호가 없어요.') : n <= 2 ? `경계 신호 ${n}개가 있어요.` : `경계 신호 ${n}개가 겹쳤어요.`;
+  if (macroVal(macro, 'usd_krw') === null) unknown.push('원/달러'); else if (fx !== null && fx >= TH.KRW) alerts.push({lv: 's1', t: `원/달러 — 주의 (한 달 ${fx.toFixed(1)}% 상승, 원화 약세)`});
+  const n2 = alerts.filter(a => a.lv === 's2').length, n1 = alerts.length - n2, n = alerts.length;
+  const sum = n2 ? `경계 ${n2}개 · 주의 ${n1}개` : `주의 ${n1}개`;
+  const head = n === 0 ? (unknown.length ? '조회된 항목에서는 주의·경계에 해당하는 매크로 항목이 없어요.' : '지금은 주의·경계에 해당하는 매크로 항목이 없어요.') : n <= 2 ? `주의·경계에 해당하는 항목이 ${n}개 있어요(${sum}).` : `주의·경계에 해당하는 항목이 ${n}개 겹쳤어요(${sum}).`;
   const todo = n === 0 ? (unknown.length ? '조회되지 않은 항목은 판단하지 못했어요. 정기 매수는 평소처럼 유지하면 돼요.' : '평소처럼 정기 매수를 유지하면 돼요.')
     : n <= 2 ? '정기 매수는 그대로 유지하세요. 아래 항목을 점검해 보세요: ① 6개월 안에 쓸 돈이 주식에 들어가 있지 않은지 ② 빚을 내서 투자하고 있지 않은지.'
     : '시장이 크게 흔들릴 수 있는 환경이에요. 정기 매수는 계획대로 유지하되 ① 6개월 안에 쓸 돈이 주식에 있지 않은지 ② 빚을 내서 투자하고 있지 않은지 ③ 하락이 20~30% 와도 버틸 수 있는지 미리 점검하세요.';
   box.className = n >= 3 ? 'warn' : '';
   box.innerHTML = `<div class="hd">대응 참고 (종합)</div><b>${head}</b>` +
-    (n ? `\n· ${alerts.join('\n· ')}` : '') +
+    (n ? `\n· ${alerts.map(a => a.t).join('\n· ')}` : '') +
     `\n${todo}` + (unknown.length ? `\n(조회되지 않아 판단에서 빠진 항목: ${unknown.join(', ')})` : '') +
     `\n<div class="fine">비중 조정 기준은 ① 탭의 ‘대응 계획’을 따르고, 단일 지표나 뉴스로 매수·매도 시점을 바꾸지 않는 것을 원칙으로 합니다. 이 안내는 일반적으로 쓰이는 해석과 점검 항목일 뿐, 이 대시보드가 검증한 전략이나 투자 조언이 아니에요.</div>`;
 }
@@ -978,7 +981,7 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-12-13.3';
+const APP_VERSION = '2026-12-13.5';
 function fmtKst(iso){
   const t = new Date(iso); if (isNaN(t)) return '—';
   const p = new Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}).formatToParts(t)
@@ -1553,7 +1556,8 @@ function renderReduction(){
       `해당 조건: 200일 평균 아래 <b>그리고</b> 고점 대비 −${t.drawdown_pct}% 이상`,
       (r2.on === false && r2.close < r2.sma200 && r2.drawdown_pct < t.drawdown_pct) ? `→ 종가는 평균 아래지만 낙폭이 ${t.drawdown_pct}%보다 작아서 해당 없어요` : (r2.on === false && r2.close >= r2.sma200 ? '→ 종가가 평균 위라서 해당 없어요' : '')].filter(Boolean), 'S2') +
     reduceCard('신용 불안', r3, [
-      `지금: Baa 스프레드 백분위 ${f(r3.value, 0)} · 해당 조건: ${t.credit_percentile} 이상`], 'S3') +
+      `지금: Baa 스프레드 백분위 ${f(r3.value, 0)} · 해당 조건: ${t.credit_percentile} 이상`,
+      '→ 이 판정은 투자등급(Baa) 기준이라 하이일드는 포함하지 않아요(하이일드는 위 ‘지금 시장 상황’의 신용 행에서 따로 봐요)'], 'S3') +
     reduceCard('시장이 비쌈', r1, [
       `지금: CAPE 백분위 ${f(r1.value, 0)} · 해당 조건: ${t.cape_percentile} 이상`], 'S1');
   foot.textContent = '';
@@ -1566,11 +1570,11 @@ function marketRead(d){
   if (!d || !d.price_snapshot) return null;
   const ps = d.price_snapshot, mc = ps.macro || {}, sig = d.reduction_signals || {}, id = d.input_details || {};
   const refDate = ps.sp500_date ? Date.parse(ps.sp500_date) : NaN;
-  const fresh = ds => { const t = Date.parse(ds); return Number.isFinite(t) && Number.isFinite(refDate) && (refDate - t) / 864e5 <= 5; };
+  const fresh = (ds, key) => { const t = Date.parse(ds); return Number.isFinite(t) && Number.isFinite(refDate) && (refDate - t) / 864e5 <= (MACRO_MAX_AGE_DAYS[key] || 5); };   // ③ 카드와 같은 지표별 기준(없으면 5일)
   const num = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? null : Number(v);
   const last = (arr, n) => (Array.isArray(arr) && arr.length > n) ? num(arr[arr.length - 1 - n]) : null;
   const items = [];
-  const CRIT = {sp:'주의 해당: 200일 평균 아래 또는 낙폭 5%↑ · 경계 해당: 낙폭 10%↑', nd:'주의 해당: 낙폭 5%↑ · 경계 해당: 10%↑', vix:'주의 해당: 20↑ · 경계 해당: 30↑', rate:'주의 해당: 5%↑ 또는 20거래일 +0.25%p↑ · 경계 해당: +0.5%p↑', usd:'주의 해당: 20거래일 +1.5%↑ · 경계 해당: +3%↑', credit:'주의 해당: 백분위 70↑ · 경계 해당: 90↑', val:'주의 해당: 백분위 70↑ · 경계 해당: 90↑'};
+  const CRIT = {sp:`주의 해당: 200일 평균 아래 또는 낙폭 ${TH.DD1}%↑ · 경계 해당: 낙폭 ${TH.DD2}%↑`, nd:`주의 해당: 낙폭 ${TH.DD1}%↑ · 경계 해당: ${TH.DD2}%↑`, vix:`주의 해당: ${TH.VIX1}↑ · 경계 해당: ${TH.VIX2}↑(맨 위 ‘VIX 과열’ 경고와 같은 기준)`, rate:`주의 해당: ${TH.RATE_LVL}%↑ 또는 20거래일 +${TH.RATE_CH1}%p↑ · 경계 해당: +${TH.RATE_CH2}%p↑`, usd:`주의 해당: 20거래일 +${TH.DXY1}%↑ · 경계 해당: +${TH.DXY2}%↑`, credit:`Baa 백분위 ${TH.PCT1}↑ 주의·${TH.PCT2}↑ 경계 / 하이일드는 3년 백분위 ${TH.PCT2}↑ 주의, 6%p↑ 경계(둘 중 높은 쪽)`, val:`주의 해당: 백분위 ${TH.PCT1}↑ · 경계 해당: ${TH.PCT2}↑`};
   const add = (key, name, sub, level, text) => items.push({key, name, sub, level, text, crit: CRIT[key] || ''});
   const sgn = (v, dg = 1) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(dg);
   /* S&P 500 추세 */
@@ -1578,46 +1582,49 @@ function marketRead(d){
   if (num(r2.close) !== null && num(r2.sma200) !== null && num(r2.drawdown_pct) !== null) {
     let run = 0; for (let i = spS.length - 1; i > 0 && Number(spS[i]) < Number(spS[i - 1]); i--) run++;
     const up = r2.close >= r2.sma200, dd = r2.drawdown_pct, c5 = last(spS, 5);
-    const lv = dd >= 10 ? 's2' : ((!up || dd >= 5) ? 's1' : 's0');
+    const lv = dd >= TH.DD2 ? 's2' : ((!up || dd >= TH.DD1) ? 's1' : 's0');
     add('sp', 'S&P 500 추세', '200일 평균·낙폭', lv, `종가 ${r2.close.toFixed(0)} · 200일 평균 ${r2.sma200.toFixed(0)}(${up ? '평균 위' : '평균 아래'}) · 최근 1년 고점 대비 −${dd.toFixed(1)}%` + (run >= 3 ? ` · ${run}거래일 연속 하락` : '') + (c5 ? ` · 5거래일 전 대비 ${sgn((r2.close / c5 - 1) * 100)}%` : '') + ` (${esc(ps.sp500_date)})`);
   } else add('sp', 'S&P 500 추세', '200일 평균·낙폭', 'sn', '값을 받지 못해 판단하지 않아요');
   /* 나스닥 100 낙폭 */
   const nd = num(ps.nasdaq100_drawdown_pct), spdd = num(r2.drawdown_pct);
   if (nd !== null && ps.nasdaq100_date && fresh(ps.nasdaq100_date)) {
-    add('nd', '나스닥 100', '최근 1년 고점 대비', nd >= 10 ? 's2' : (nd >= 5 ? 's1' : 's0'), `고점 대비 −${nd.toFixed(1)}%` + (spdd !== null && nd - spdd >= 3 ? ` (S&P 500보다 ${(nd - spdd).toFixed(1)}%p 더 많이 하락)` : '') + ` (${esc(ps.nasdaq100_date)})`);
+    add('nd', '나스닥 100', '최근 1년 고점 대비', nd >= TH.DD2 ? 's2' : (nd >= TH.DD1 ? 's1' : 's0'), `고점 대비 −${nd.toFixed(1)}%` + (spdd !== null && nd - spdd >= 3 ? ` (S&P 500보다 ${(nd - spdd).toFixed(1)}%p 더 많이 하락)` : '') + ` (${esc(ps.nasdaq100_date)})`);
   } else add('nd', '나스닥 100', '최근 1년 고점 대비', 'sn', '값이 없거나 오래돼 판단하지 않아요');
   /* VIX */
   const vx = mc.vix || {};
-  if (num(vx.value) !== null && fresh(vx.date)) {
+  if (num(vx.value) !== null && fresh(vx.date, 'vix')) {
     const p5 = last(vx.series, 5);
-    add('vix', '변동성(VIX)', '시장이 느끼는 불안', vx.value >= 30 ? 's2' : (vx.value >= 20 ? 's1' : 's0'), `${vx.value.toFixed(1)}` + (p5 ? ` · 5거래일 전 ${p5.toFixed(1)}에서 ${sgn(vx.value - p5)}` : '') + ` (${esc(vx.date)})`);
+    add('vix', '변동성(VIX)', '시장이 느끼는 불안', vx.value >= TH.VIX2 ? 's2' : (vx.value >= TH.VIX1 ? 's1' : 's0'), `${vx.value.toFixed(1)}` + (p5 ? ` · 5거래일 전 ${p5.toFixed(1)}에서 ${sgn(vx.value - p5)}` : '') + ` (${esc(vx.date)})`);
   } else add('vix', '변동성(VIX)', '시장이 느끼는 불안', 'sn', '값이 없거나 오래돼 판단하지 않아요');
   /* 금리 */
   const t10 = mc.us_10y || {}, t2 = mc.us_2y || {};
-  if (num(t10.value) !== null && fresh(t10.date)) {
+  if (num(t10.value) !== null && fresh(t10.date, 'us_10y')) {
     const p20 = last(t10.series, 20), ch = p20 !== null ? t10.value - p20 : null;
-    add('rate', '미국 금리', '10년물 국채 수익률', (ch !== null && ch >= 0.5) ? 's2' : ((ch !== null && ch >= 0.25) || t10.value >= 5) ? 's1' : 's0', `10년물 ${t10.value.toFixed(2)}%` + (ch !== null ? `(20거래일 전보다 ${sgn(ch, 2)}%p)` : '') + (num(t2.value) !== null && fresh(t2.date) ? ` · 2년물 ${t2.value.toFixed(2)}%` : '') + ` (${esc(t10.date)})`);
+    add('rate', '미국 금리', '10년물 국채 수익률', (ch !== null && ch >= TH.RATE_CH2) ? 's2' : ((ch !== null && ch >= TH.RATE_CH1) || t10.value >= TH.RATE_LVL) ? 's1' : 's0', `10년물 ${t10.value.toFixed(2)}%` + (ch !== null ? `(20거래일 전보다 ${sgn(ch, 2)}%p)` : '') + (num(t2.value) !== null && fresh(t2.date) ? ` · 2년물 ${t2.value.toFixed(2)}%` : '') + ` (${esc(t10.date)})`);
   } else add('rate', '미국 금리', '10년물 국채 수익률', 'sn', '값이 없거나 오래돼 판단하지 않아요');
   /* 달러 */
   const dx = mc.dxy || {};
-  if (num(dx.value) !== null && fresh(dx.date)) {
+  if (num(dx.value) !== null && fresh(dx.date, 'dxy')) {
     const p20 = last(dx.series, 20), ch = p20 ? (dx.value / p20 - 1) * 100 : null;
-    add('usd', '달러지수', '달러 강세 여부', ch !== null && ch >= 3 ? 's2' : (ch !== null && ch >= 1.5 ? 's1' : 's0'), `${dx.value.toFixed(2)}` + (ch !== null ? `(20거래일 전보다 ${sgn(ch)}%)` : '') + ` (${esc(dx.date)})`);
+    add('usd', '달러지수', '달러 강세 여부', ch !== null && ch >= TH.DXY2 ? 's2' : (ch !== null && ch >= TH.DXY1 ? 's1' : 's0'), `${dx.value.toFixed(2)}` + (ch !== null ? `(20거래일 전보다 ${sgn(ch)}%)` : '') + ` (${esc(dx.date)})`);
   } else add('usd', '달러지수', '달러 강세 여부', 'sn', '값이 없거나 오래돼 판단하지 않아요');
   /* 신용 */
   const cr = sig.R3 || {}, hy = mc.hy_oas || {};
   if (num(cr.value) !== null) {
-    add('credit', '신용(회사채)', 'Baa 스프레드 백분위', cr.value >= 90 ? 's2' : (cr.value >= 70 ? 's1' : 's0'), `백분위 ${cr.value.toFixed(0)}(1986년 이후 기준, 높을수록 신용 불안)` + (num(hy.value) !== null && fresh(hy.date) ? ` · 하이일드 스프레드 ${hy.value.toFixed(2)}%p` : ''));
+    const hyPc = num(d.inputs && d.inputs.hy_3y_percentile), hyOk = num(hy.value) !== null && fresh(hy.date, 'hy_oas');
+    const lvB = cr.value >= TH.PCT2 ? 2 : (cr.value >= TH.PCT1 ? 1 : 0);
+    const lvH = !hyOk ? 0 : (hy.value >= 6 ? 2 : (hyPc !== null && hyPc >= TH.PCT2 ? 1 : 0));
+    add('credit', '신용(회사채)', 'Baa·하이일드 스프레드', 's' + Math.max(lvB, lvH), `백분위 ${cr.value.toFixed(0)}(1986년 이후 기준, 높을수록 신용 불안)` + (hyOk ? ` · 하이일드 스프레드 ${hy.value.toFixed(2)}%p` + (hyPc !== null ? `(3년 백분위 ${hyPc.toFixed(0)})` : '') + (lvH > lvB ? ' → 하이일드 때문에 단계가 올라갔어요' : '') : ''));
   } else add('credit', '신용(회사채)', 'Baa 스프레드 백분위', 'sn', '값을 받지 못해 판단하지 않아요');
   /* 밸류에이션 */
   const cp = sig.R1 || {};
-  if (num(cp.value) !== null) add('val', '밸류에이션(CAPE)', '주가가 비싼 정도', cp.value >= 90 ? 's2' : (cp.value >= 70 ? 's1' : 's0'), `백분위 ${cp.value.toFixed(0)}(최근 30년 기준, 높을수록 비쌈)`);
+  if (num(cp.value) !== null) add('val', '밸류에이션(CAPE)', '주가가 비싼 정도', cp.value >= TH.PCT2 ? 's2' : (cp.value >= TH.PCT1 ? 's1' : 's0'), `백분위 ${cp.value.toFixed(0)}(최근 30년 기준, 높을수록 비쌈)`);
   else add('val', '밸류에이션(CAPE)', '주가가 비싼 정도', 'sn', '값을 받지 못해 판단하지 않아요');
   /* CAPE 이익수익률(1/CAPE) vs 국채 금리 */
   const cv = num(id.cape_percentile && id.cape_percentile.value);
-  if (cv !== null && cv > 0 && num(t10.value) !== null && fresh(t10.date)) {
+  if (cv !== null && cv > 0 && num(t10.value) !== null && fresh(t10.date, 'us_10y')) {
     const ey = 100 / cv;
-    add('ey', '주식 vs 국채', 'CAPE 이익수익률과 실질금리', 'si', `CAPE 이익수익률 약 ${ey.toFixed(1)}%(CAPE ${cv.toFixed(1)}, ${esc((id.cape_percentile.date || ''))}월) ${num((mc.us_10y_real||{}).value) !== null && fresh((mc.us_10y_real||{}).date) ? `· 10년 실질금리(TIPS) ${mc.us_10y_real.value.toFixed(2)}% → 이익수익률이 실질금리보다 ${Math.abs(mc.us_10y_real.value - ey).toFixed(1)}%p ${ey >= mc.us_10y_real.value ? '높아요' : '낮아요'}. 둘 다 물가를 뺀 값이라 비교가 맞아요(CAPE 기반 참고 비교이고 정식 위험프리미엄은 아니에요). 등급 판정은 하지 않아요` : `· 10년 국채(명목) ${t10.value.toFixed(2)}% → 숫자상 국채가 ${(t10.value - ey).toFixed(1)}%p ${t10.value >= ey ? '더 높아요' : '더 낮아요'}. 다만 CAPE 이익수익률은 물가를 반영한 값에 가깝고 국채 금리는 명목 금리라서 정확한 비교는 아니에요(실질금리 값을 받지 못했어요). 등급 판정은 하지 않아요`}`);
+    add('ey', '주식 vs 국채', 'CAPE 이익수익률과 실질금리', 'si', `CAPE 이익수익률 약 ${ey.toFixed(1)}%(CAPE ${cv.toFixed(1)}, ${esc((id.cape_percentile.date || ''))}월) ${num((mc.us_10y_real||{}).value) !== null && fresh((mc.us_10y_real||{}).date, 'us_10y_real') ? `· 10년 실질금리(TIPS) ${mc.us_10y_real.value.toFixed(2)}% → 이익수익률이 실질금리보다 ${Math.abs(mc.us_10y_real.value - ey).toFixed(1)}%p ${ey >= mc.us_10y_real.value ? '높아요' : '낮아요'}. 둘 다 물가를 뺀 값이라 비교가 맞아요(CAPE 기반 참고 비교이고 정식 위험프리미엄은 아니에요). 등급 판정은 하지 않아요` : `· 10년 국채(명목) ${t10.value.toFixed(2)}% → 숫자상 국채가 ${(t10.value - ey).toFixed(1)}%p ${t10.value >= ey ? '더 높아요' : '더 낮아요'}. 다만 CAPE 이익수익률은 물가를 반영한 값에 가깝고 국채 금리는 명목 금리라서 정확한 비교는 아니에요(실질금리 값을 받지 못했어요). 등급 판정은 하지 않아요`}`);
   }
   /* 심리 */
   const fg = id.fear_greed || {};
@@ -1637,7 +1644,7 @@ function marketRead(d){
   }
   if (items.find(x => x.key === 'vix' && x.level !== 'sn')) {
     const v = vx.value, p5v = last(vx.series, 5), tr = p5v === null ? '' : (v < p5v ? '5거래일 전보다 내려왔지만 ' : v > p5v ? '5거래일 전보다 올랐고 ' : '');
-    MEAN.vix = v >= 20 ? `${tr}변동이 큰 구간이에요.` : '변동이 평소 수준이라 거래를 나눠야 할 이유는 크지 않아요.';
+    MEAN.vix = v >= TH.VIX1 ? `${tr}변동이 큰 구간이에요.` : '변동이 평소 수준이라 거래를 나눠야 할 이유는 크지 않아요.';
   }
   const cvM = num(id.cape_percentile && id.cape_percentile.value);
   if (items.find(x => x.key === 'rate' && x.level !== 'sn')) {
@@ -1661,11 +1668,11 @@ function marketRead(d){
   const ACT = {
     sp: r2.on === true ? '손절하지 말고 계획을 유지하세요. 아래 대응 계획의 C 행을 확인하세요.' : '평소 계획을 유지하세요. 조정장 판정에 해당하게 되면 대응 계획의 C 행을 확인하세요.',
     nd: '지수 사이 비율을 점검할 때만 참고하세요. 그 밖에는 계획을 유지하세요.',
-    vix: num(vx.value) !== null && vx.value >= 20 ? '계획된 매수는 유지하되, 거래를 한다면 며칠에 나눠서 하고 놀라서 서두르지 마세요.' : '평소대로 계획을 유지하세요.',
+    vix: num(vx.value) !== null && vx.value >= TH.VIX1 ? '계획된 매수는 유지하되, 거래를 한다면 며칠에 나눠서 하고 놀라서 서두르지 마세요.' : '평소대로 계획을 유지하세요.',
     rate: '금리만 보고 계획을 바꾸지 마세요. 주식 비중이 목표에서 ±5%p 안인지만 확인하세요.',
     usd: '환전은 한 번에 하지 말고 나눠서 하고, 환율 방향으로 매수 시점을 바꾸지 마세요.',
     credit: (typeof hyP !== 'undefined' && hyP !== null && hyP >= 90) || num(cr.value) >= 70 ? '계획은 유지하되 하이일드 변화를 계속 지켜보고, 신용 불안이 커지면 현금 여력을 점검하세요.' : '평소대로 계획을 유지하세요.',
-    val: num(cp.value) >= 70 ? '하락했다고 일시금으로 넣지 말고 정해진 일정대로 사세요.' : '평소대로 계획을 유지하세요.',
+    val: num(cp.value) >= TH.PCT1 ? '하락했다는 이유만으로 일정을 앞당겨 한꺼번에 넣지 말고 정해진 일정대로 사세요(비중이 ±5%p를 벗어났을 때의 되돌리기는 예외예요).' : '평소대로 계획을 유지하세요.',
     ey: '참고만 하세요. 계획을 바꿀 이유는 아니에요.',
     fg: '심리 지표만 보고 사거나 팔지 마세요. 계획된 일정을 유지하세요.'
   };
@@ -1673,7 +1680,7 @@ function marketRead(d){
   /* 종합 해석: 위 항목에서 읽을 수 있는 현재 모습을 한 문장으로 */
   const sumParts = [];
   if (num(r2.drawdown_pct) !== null) sumParts.push(r2.drawdown_pct >= 10 || r2.close < r2.sma200 ? `S&P 500은 하락 중(고점 대비 −${f1m(r2.drawdown_pct)}%)` : `S&P 500은 고점 부근(−${f1m(r2.drawdown_pct)}%)`);
-  if (num(vx.value) !== null && fresh(vx.date)) sumParts.push(`변동성은 ${vx.value >= 30 ? '매우 높고' : vx.value >= 20 ? '높고' : '평소 수준이고'}(VIX ${f1m(vx.value)})`);
+  if (num(vx.value) !== null && fresh(vx.date, 'vix')) sumParts.push(`변동성은 ${vx.value >= TH.VIX2 ? '매우 높고' : vx.value >= TH.VIX1 ? '높고' : '평소 수준이고'}(VIX ${f1m(vx.value)})`);
   if (num(cr.value) !== null) sumParts.push(`신용은 ${cr.value >= 70 ? '스트레스가 커지는 중이고' : (hyP !== null && hyP >= 90) ? '투자등급은 안정적이지만 하이일드는 높은 편이고' : '스트레스가 보이지 않고'}`);
   if (num(cp.value) !== null) sumParts.push(`밸류에이션은 ${cp.value >= 90 ? '역사적으로 비싼 편' : cp.value >= 70 ? '다소 비싼 편' : '비싸지 않은 편'}이에요`);
   const readLine = sumParts.length >= 2 ? sumParts.join(', ').replace(/, ([^,]*)$/, ', $1') + '.' : '';
@@ -1685,6 +1692,8 @@ function marketRead(d){
   return {items, head, n1, n2, tip, caution, readLine: readLine + readTail, graded: graded.length, alertNames: graded.filter(x => x.level === 's2').map(x => x.name).join(', ')};
 }
 function renderMarket(){
+  const lt = document.getElementById('limits-th');
+  if (lt) lt.textContent = `낙폭 ${TH.DD1}%·${TH.DD2}%, VIX ${TH.VIX1}·${TH.VIX2}, 10년물 ${TH.RATE_LVL}% 이상 또는 20거래일 +${TH.RATE_CH1}·+${TH.RATE_CH2}%p, 달러지수 20거래일 +${TH.DXY1}%·+${TH.DXY2}%, 백분위 ${TH.PCT1}·${TH.PCT2}`;
   const el = document.getElementById('mkt-body'); if (!el) return;
   const m = marketRead(todayData);
   if (!m) { el.textContent = '시장 데이터를 불러오지 못했어요. 다음 자동 실행 후 다시 확인하세요.'; return; }
@@ -1700,8 +1709,8 @@ function planState(){
 }
 const PLAN_ROWS = {
   A: ['해당 없음 — 경계·주의에 해당하는 항목이 거의 없을 때', '기존 계획대로 진행해요.'],
-  B: ['조정·흔들림 — 경계나 주의 항목이 있을 때(조정장 판정은 해당 없음)', '남은 투입은 <b>기존 일정을 유지</b>하고, 앞당기거나 한꺼번에 넣지 않아요. 비중을 맞추는 거래는 한도를 넘었을 때만 하고, 며칠~몇 주에 나눠서 해요.'],
-  C: ['조정장 구간 — 조정장 판정에 해당할 때', '<b>손절하지 않고 계획을 유지</b>해요. 투입 금액을 늘리지도 줄이지도 않아요. 이미 대부분 투입했다면 남은 매수보다 <b>지금 보유한 만큼의 하락을 버틸 수 있는지</b>가 핵심이니 감내력을 다시 확인하세요.'],
+  B: ['조정·흔들림 — 경계나 주의 항목이 있을 때(조정장 판정은 해당 없음)', '남은 투입은 <b>기존 일정을 유지</b>하고, 앞당기거나 한꺼번에 넣지 않아요(비중이 ±5%p를 벗어났을 때의 D·E 규칙만 예외예요). 비중을 맞추는 거래는 한도를 넘었을 때만 하고, 며칠~몇 주에 나눠서 해요.'],
+  C: ['조정장 구간 — 조정장 판정에 해당할 때', '<b>손절하지 않고 계획을 유지</b>해요. 정해진 일정의 투입 금액은 늘리지도 줄이지도 않아요(다만 주식 비중이 ±5%p를 벗어나면 아래 D·E 규칙대로 비중만 되돌려요). 이미 대부분 투입했다면 남은 매수보다 <b>지금 보유한 만큼의 하락을 버틸 수 있는지</b>가 핵심이니 감내력을 다시 확인하세요.'],
   D: ['비중이 한도를 넘었을 때(프로그램은 보유 비중을 몰라 직접 확인)', '월 1회 비중을 확인해요. 주식 대 현금이 목표에서 <b>절대 ±5%p</b>(목표 70%면 65~75%)를 벗어나면 <b>목표(70%)로</b> 나눠서 되돌리고, 안이면 거래하지 않아요. 개별 종목은 목표의 25% 정도를 기준으로 써요. 허용 범위가 너무 넓으면(예: 상대 20%는 주식이 두 배 넘게 올라야 작동) 사실상 리밸런싱을 하지 않게 돼요.']
 };
 function renderPlan(){

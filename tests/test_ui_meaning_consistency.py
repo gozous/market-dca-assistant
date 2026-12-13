@@ -122,3 +122,83 @@ def test_action_lines_never_tell_to_buy_in_lump_sum_or_sell_on_signal(page):
     acts = page.evaluate("d => marketRead(d).items.map(x => x.act || '')", BASE)
     for a in acts:
         assert "전량" not in a and "일시금으로 넣으세요" not in a and "팔으세요" not in a, a
+
+
+# ===================== 화면 사이의 일관성(같은 사실을 다른 곳에서 다르게 말하지 않는다) =====================
+import re as _re
+
+HTML = (DOCS / "index.html").read_text(encoding="utf-8")
+
+
+def _scenario(page, mutate):
+    d = copy.deepcopy(BASE)
+    mutate(d)
+    return page.evaluate("""d => {
+      const m = marketRead(d), lv = {};
+      m.items.forEach(x => lv[x.key] = x.level);
+      // ③ 종합 박스를 이 시나리오로 다시 그린 뒤 글자만 읽는다
+      renderMacroStrategy(d);
+      const box = document.getElementById('macro-strategy').innerText;
+      return {lv, box, n1: m.n1, n2: m.n2};
+    }""", d)
+
+
+def _set_vix(v):
+    def f(d):
+        it = d["price_snapshot"]["macro"]["vix"]; it["value"] = v; it["series"][-1] = v
+    return f
+
+
+@pytest.mark.parametrize("v,expect", [(19.9, "s0"), (20.0, "s1"), (27.9, "s1"), (28.0, "s2"), (35.0, "s2")])
+def test_vix_level_matches_the_banner_threshold_and_macro_box(page, v, expect):
+    r = _scenario(page, _set_vix(v))
+    assert r["lv"]["vix"] == expect
+    in_box = "VIX — " in r["box"]
+    assert in_box == (expect != "s0")                      # ③ 박스는 ①이 주의·경계로 본 것만 센다
+    if expect == "s2":
+        assert "VIX — 경계" in r["box"]
+    if expect == "s1":
+        assert "VIX — 주의" in r["box"]
+
+
+def test_banner_vix_threshold_equals_screen_threshold():
+    m = _re.search(r"inputs\.vix>=(\d+)\) risks\.push\('VIX 과열'\)", HTML)
+    th = _re.search(r"VIX2: (\d+)", HTML)
+    assert m and th and m.group(1) == th.group(1), "‘VIX 과열’ 경고 기준과 경계 기준이 달라졌어요"
+
+
+def test_macro_box_never_counts_more_alert_items_than_market_panel_marks(page):
+    def m(d):
+        d["price_snapshot"]["macro"]["vix"]["value"] = 22.0; d["price_snapshot"]["macro"]["vix"]["series"][-1] = 22.0
+    r = _scenario(page, m)
+    for key, label in (("vix", "VIX"), ("rate", "10년 금리"), ("usd", "달러지수"), ("credit", "신용(회사채)")):
+        assert (f"{label} — " in r["box"]) == (r["lv"][key] in ("s1", "s2")), (key, r["lv"][key], r["box"])
+
+
+def test_credit_badge_is_not_calm_when_high_yield_is_elevated(page):
+    def m(d):
+        d["reduction_signals"]["R3"]["value"] = 14; d["inputs"]["hy_3y_percentile"] = 97
+    assert _scenario(page, m)["lv"]["credit"] in ("s1", "s2")   # 배지가 '해당 없음'인데 본문은 '하이일드 높음'이던 모순
+
+
+def test_limits_text_is_generated_from_the_same_thresholds(page):
+    txt = page.evaluate("() => { renderMarket(); return document.getElementById('limits-th').textContent; }")
+    th = page.evaluate("() => TH")
+    for v in (th["VIX1"], th["VIX2"], th["PCT1"], th["PCT2"], th["DD1"], th["DD2"]):
+        assert str(v) in txt
+    assert "VIX 20·28" in txt
+
+
+def test_no_stale_vix_30_literals_remain():
+    assert "VIX 20·30" not in HTML and "경계 해당: 30↑" not in HTML and "VIX 30 이상" not in HTML
+
+
+def test_plan_rows_do_not_forbid_the_cash_deployment_the_ladder_prescribes(page):
+    rows = page.evaluate("() => [PLAN_ROWS.B[1], PLAN_ROWS.C[1]]")
+    for t in rows:
+        assert "D·E" in t or "D·E 규칙" in t, t            # '투입을 늘리지 않는다'는 문장은 D·E 예외를 함께 적어야 한다
+
+
+def test_score_panel_states_which_advice_wins(page):
+    txt = page.evaluate("() => document.getElementById('score-details').innerText")
+    assert "지금 할 일’을 따르세요" in txt or "지금 할 일'을 따르세요" in txt
