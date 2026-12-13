@@ -773,10 +773,9 @@ function macroAction(card, macro){
     case 'dxy': {
       const up = d !== null && d >= 1.5, down = d !== null && d <= -1.5;
       const kd = macroDelta(macro && macro.usd_krw, 'pct');            // 같은 기간 원/달러 변화(%)
-      const split = kd !== null && up && kd < 1.5;                      // 달러지수는 올랐는데 원/달러는 그만큼 오르지 않음
-      const krwNote = kd === null ? '' : `\n다만 같은 기간 원/달러 환율은 ${kd >= 0 ? '+' : ''}${kd.toFixed(1)}%예요. 달러지수는 유로·엔 등 주요 통화와의 비교라서, 원화는 이와 다르게 움직일 수 있어요.`;
+      const krwNote = kd === null ? '' : `\n같은 기간 원/달러 환율은 ${kd >= 0 ? '+' : ''}${kd.toFixed(1)}%예요. 달러지수는 유로·엔 등 주요 통화와의 비교라서, 원화는 이와 다르게 움직일 수 있어요.`;
       return {text: `<b>대응 참고</b> · ${up ? '최근 한 달 달러가 주요 통화 대비 강해졌어요.' : down ? '최근 한 달 달러가 주요 통화 대비 약해졌어요.' : '달러 흐름이 비교적 안정적이에요.'}\n` +
-        (up ? (split ? '' : '달러 강세기에는 원화 약세와 신흥국 변동성이 함께 오는 경향이 있어요. ') + '달러 환전은 한 번에 하지 말고 나눠서 하는 것이 일반적이에요.' + (split ? krwNote : '')
+        (up ? '달러 환전은 한 번에 하지 말고 나눠서 하는 것이 일반적이에요.' + krwNote
             : down ? '달러 약세는 원화 환산 수익률에 불리하게 작용할 수 있어요. 환율 방향으로 매수 시점을 바꾸지는 마세요.'
             : '특별히 바꿀 점은 없어요.'), warn: up};
     }
@@ -971,7 +970,7 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-12-13.1';
+const APP_VERSION = '2026-12-13.2';
 function fmtKst(iso){
   const t = new Date(iso); if (isNaN(t)) return '—';
   const p = new Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}).formatToParts(t)

@@ -92,6 +92,10 @@ def test_dollar_index_up_but_won_flat_cards_do_not_contradict(page):
     assert "달러지수는 같은 기간 +2.5%" in out["krw"] and "약해지지 않았어요" in out["krw"]
 
 
-def test_dollar_and_won_moving_together_keeps_the_general_warning(page):
-    out = _fx(page, [100.0] * 20 + [102.5], [1300.0] * 20 + [1345.0])
-    assert "원화 약세와 신흥국" in out["dxy"] and "함께 올랐어요" not in out["krw"]
+def test_dollar_cards_keep_the_action_but_not_the_unverified_generalization(page):
+    # 대응(환전은 나눠서)은 유지하고, 검증 안 된 일반론(원화 약세·신흥국 경향)은 어떤 경우에도 쓰지 않는다
+    for dxy, krw in (([100.0] * 20 + [102.5], [1300.0] * 20 + [1345.0]),    # 함께 상승
+                     ([100.0] * 20 + [102.5], [1335.0] * 20 + [1324.0])):  # 따로 움직임
+        out = _fx(page, dxy, krw)
+        assert "나눠서" in out["dxy"] and "대응 참고" in out["dxy"]
+        assert "신흥국" not in out["dxy"] and "경향이 있어요" not in out["dxy"]
