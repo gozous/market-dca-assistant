@@ -643,7 +643,37 @@ function daysOld(isoDate){
 const PRICE_MAX_AGE_DAYS = 4;  // 금요일 종가를 월요일에 보는 경우(3일)까지는 정상, 그 이상이면 갱신 누락 의심
 /* 표시용 임계값(검증된 값 아님). ①시장 상황, ③종합 박스, ③VIX 카드가 모두 이 값을 쓴다.
    VIX 경계 28은 맨 위 '리스크 경고(VIX 과열)'가 쓰는 기준과 같다. */
-const TH = {VIX1: 20, VIX2: 28, DD1: 5, DD2: 10, RATE_LVL: 5, RATE_CH1: 0.25, RATE_CH2: 0.5, DXY1: 1.5, DXY2: 3, PCT1: 70, PCT2: 90, KRW: 3};
+const TH = {VIX0: 15, VIX1: 20, VIX2: 28, DD1: 5, DD2: 10, RATE_LVL: 5, RATE_CH1: 0.25, RATE_CH2: 0.5, DXY1: 1.5, DXY2: 3, PCT1: 70, PCT2: 90, KRW: 3};
+
+/* ── VIX 판정: 단계·이유·조언을 여기서 한 번만 만든다 ────────────────────────────────
+   ① 행, ③ 카드, ③ 종합 박스, 맨 위 ‘VIX 과열’ 경고, 용어 설명, 종합 해석은 모두 이 함수를 읽는다.
+   (기준값은 TH, 문장은 아래 한 곳. 화면마다 따로 쓰지 않는다.) */
+function judgeVix(v, p5){
+  if (!Number.isFinite(v)) return null;
+  const band = v < TH.VIX0 ? 'calm' : v < TH.VIX1 ? 'normal' : v < TH.VIX2 ? 'unease' : 'fear';
+  const level = {calm: 's0', normal: 's0', unease: 's1', fear: 's2'}[band];
+  const name = {calm: '안정', normal: '보통', unease: '불안', fear: '공포'}[band];
+  const mv = v / Math.sqrt(12);
+  const move = `옵션 시장은 향후 한 달 S&P 500이 대략 ±${mv.toFixed(1)}% 안에서 움직일 것으로 가격에 반영하고 있어요(1표준편차 기준이라 그 밖으로 나가는 달도 있어요).`;
+  const dir = !Number.isFinite(p5) ? '' : v < p5 ? `5거래일 전(${p5.toFixed(1)})보다 내려왔어요. ` : v > p5 ? `5거래일 전(${p5.toFixed(1)})보다 올랐어요. ` : '';
+  const head = {
+    calm: `변동성이 낮은 구간이에요(VIX ${TH.VIX0} 미만).`,
+    normal: `평소 수준의 변동성이에요(VIX ${TH.VIX0}~${TH.VIX1}).`,
+    unease: `시장이 평소보다 불안한 구간이에요(VIX ${TH.VIX1}~${TH.VIX2}).`,
+    fear: `공포가 큰 구간이에요(VIX ${TH.VIX2} 이상, 맨 위 ‘VIX 과열’ 경고와 같은 기준).`
+  }[band];
+  const meaning = {
+    calm: 'VIX가 낮다고 하락이 오지 않는다는 뜻은 아니에요. 지금 불안이 크지 않다는 것만 말해요.',
+    normal: '특별히 읽을 것이 없는 평소 상태예요.',
+    unease: 'VIX는 주가가 빠르게 흔들릴 때 함께 오르는 지표라서 "지금 불안하다"는 것만 알려줘요. 앞으로 더 떨어질지 반등할지는 알려주지 않아요.',
+    fear: 'VIX는 주가가 빠르게 흔들릴 때 함께 오르는 지표라서 "지금 공포가 크다"는 것만 알려줘요. 앞으로 더 떨어질지 반등할지는 알려주지 않아요.'
+  }[band];
+  const plan = (level === 's0')
+    ? '계획을 바꿀 이유는 아니에요. 정해 둔 일정대로 유지하세요.'
+    : '계획된 매수는 유지하되, 거래를 한다면 며칠에 나눠서 하고 놀라서 서두르지 마세요. 6개월 안에 쓸 돈이 주식에 들어가 있지 않은지도 점검하세요.';
+  return {band, level, name, head, read: `${dir}${move} ${meaning}`.trim(), plan, warn: level !== 's0'};
+}
+function vixRangeText(){ return `${TH.VIX0} 미만 안정, ${TH.VIX0}~${TH.VIX1} 보통, ${TH.VIX1}~${TH.VIX2} 불안, ${TH.VIX2} 이상 공포`; }
 const MACRO_MAX_AGE_DAYS = {usd_krw:3, dxy:3, us_2y:7, us_10y:7, us_10y_real:7, hy_oas:10, vix:4};  // vix는 가격과 같은 미국 장 달력이라 4일(연휴 직후 오탐 방지)
 function macroItemText(item, suffix, digits, maxAge){
   if (!item || !Number.isFinite(item.value)) return {text:'조회 실패', stale:true, title:'실제 관측값을 받지 못했습니다.'};
@@ -735,8 +765,8 @@ function macroNoteBody(card, macro, payload){
       return '1달러가 몇 원인지예요. 오르면 원화 약세라서, 같은 미국 주식을 사려면 더 많은 원화가 필요해요. 해외 자산의 원화 환산 수익률에 환율 변동이 그대로 반영돼요.\n점수 계산에는 쓰이지 않는 참고 지표예요.';
     case 'vix': {
       const cur = v !== null ? v : (Number.isFinite(currentVix) ? currentVix : null);  // 카드에 보이는 값과 같은 값을 쓴다
-      const st = cur === null ? '' : cur < 15 ? '안정' : cur < 20 ? '보통' : cur < 28 ? '불안' : '공포(28 이상, ‘VIX 과열’ 경고 기준)';
-      return 'S&P 500 옵션이 반영하는 향후 한 달 변동성 기대치예요. 15 미만 안정, 15~20 보통, 20~28 불안, 28 이상은 공포가 큰 구간이고 이 대시보드가 "VIX 과열" 경고를 띄워요.' +
+      const st = cur === null ? '' : judgeVix(cur).name + (judgeVix(cur).level === 's2' ? '(‘VIX 과열’ 경고 기준)' : '');
+      return 'S&P 500 옵션이 반영하는 향후 한 달 변동성 기대치예요. ' + vixRangeText() + '이고, 공포 구간에서 이 대시보드가 "VIX 과열" 경고를 띄워요.' +
         (cur === null ? '' : `\n지금은 ${cur.toFixed(1)}로 "${st}" 구간이에요.`) +
         '\n점수에는 쓰이지 않고, "VIX 과열" 경고 판정에만 쓰여요. 조회에 실패하면 값을 만들어 채우지 않고 "조회 실패"로 표시해요.';
     }
@@ -799,10 +829,9 @@ function macroAction(card, macro){
             : '환전 시점을 따로 노릴 필요는 없어요. 정기적으로 나눠서 환전하세요.' + (dxd !== null && dxd >= 1.5 && d !== null && d < 1.5 ? `\n달러지수는 같은 기간 ${dxd >= 0 ? '+' : ''}${dxd.toFixed(1)}% 올랐지만 원/달러 환율은 ${d >= 0 ? '+' : ''}${d.toFixed(1)}%예요. 원화는 달러지수만큼 약해지지 않았어요.` : '')), warn: up};
     }
     case 'vix': {
-      if (v < 15) return {text: '<b>대응 참고</b> · 시장이 매우 안정적이에요.\n변동성이 낮을 때는 과신하기 쉬워요. 평소 계획대로 정기 매수만 유지하세요.', warn: false};
-      if (v < 20) return {text: '<b>대응 참고</b> · 평소 수준의 변동성이에요.\n특별히 바꿀 점은 없어요. 정기 매수를 유지하세요.', warn: false};
-      if (v < TH.VIX2) return {text: '<b>대응 참고</b> · 시장이 불안한 구간이에요.\n하락이 더 이어질 수 있어요. 정기 매수를 유지하되, 추가로 쓸 현금 여력과 비상금이 충분한지 점검하세요. 놀라서 파는 행동은 가장 흔한 실수예요.', warn: true};
-      return {text: '<b>대응 참고</b> · 공포가 큰 구간(VIX 28 이상, 맨 위 ‘VIX 과열’ 경고와 같은 기준)이에요.\n과거에는 이런 구간 뒤에 반등한 적도 많지만, 더 떨어진 적도 있어요. 한 번에 몰아서 사기보다 미리 정한 계획대로 나눠서 사고, 정기 매수는 그대로 유지하세요. 이 대시보드의 신호는 아직 검증 전이라 매수 비중을 바꾸는 근거로 쓰지는 않아요.', warn: true};
+      const sr = item && Array.isArray(item.series) ? item.series : [], p5 = sr.length > 5 ? Number(sr[sr.length - 6]) : null;
+      const j = judgeVix(v, p5);
+      return {text: `<b>대응 참고</b> · ${j.head}\n${j.read}\n${j.plan}`, warn: j.warn};
     }
     case 'hy_oas': {
       { const hp = Number(todayData && todayData.inputs && todayData.inputs.hy_3y_percentile);
@@ -981,7 +1010,7 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-12-13.5';
+const APP_VERSION = '2026-12-14.1';
 function fmtKst(iso){
   const t = new Date(iso); if (isNaN(t)) return '—';
   const p = new Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}).formatToParts(t)
@@ -1031,7 +1060,7 @@ function localCompute(inputs){
   const risks=[];
   const gone = new Set(inputs.__missing || []);   // 조회 실패 항목(표시용 자리값이 들어 있으므로 판정에서 뺀다)
   if(!gone.has('cape_percentile') && cape>=90) risks.push('CAPE 역사 고평가권');
-  if(Number.isFinite(inputs.vix) && inputs.vix>=28) risks.push('VIX 과열');
+  if(Number.isFinite(inputs.vix) && judgeVix(inputs.vix).level === 's2') risks.push('VIX 과열');
   if(!gone.has('fear_greed') && fg>=80) risks.push('Extreme Greed 국면');
   if(!gone.has('credit_spread_percentile') && spread>=90) risks.push('신용 스프레드 역사적 확대');
   const f1 = v => Number(v).toFixed(1);
@@ -1594,7 +1623,7 @@ function marketRead(d){
   const vx = mc.vix || {};
   if (num(vx.value) !== null && fresh(vx.date, 'vix')) {
     const p5 = last(vx.series, 5);
-    add('vix', '변동성(VIX)', '시장이 느끼는 불안', vx.value >= TH.VIX2 ? 's2' : (vx.value >= TH.VIX1 ? 's1' : 's0'), `${vx.value.toFixed(1)}` + (p5 ? ` · 5거래일 전 ${p5.toFixed(1)}에서 ${sgn(vx.value - p5)}` : '') + ` (${esc(vx.date)})`);
+    add('vix', '변동성(VIX)', '시장이 느끼는 불안', judgeVix(vx.value).level, `${vx.value.toFixed(1)}` + (p5 ? ` · 5거래일 전 ${p5.toFixed(1)}에서 ${sgn(vx.value - p5)}` : '') + ` (${esc(vx.date)})`);
   } else add('vix', '변동성(VIX)', '시장이 느끼는 불안', 'sn', '값이 없거나 오래돼 판단하지 않아요');
   /* 금리 */
   const t10 = mc.us_10y || {}, t2 = mc.us_2y || {};
@@ -1642,10 +1671,8 @@ function marketRead(d){
     const df = nd - spdd;
     MEAN.nd = df >= 3 ? `S&P 500보다 ${f1m(df)}%p 더 많이 내렸어요. 지수 사이 비율을 따로 정해 뒀다면, 나스닥 쪽이 더 많이 내렸다는 점을 같이 보세요.` : `낙폭이 S&P 500과 비슷해요(차이 ${f1m(Math.abs(df))}%p).`;
   }
-  if (items.find(x => x.key === 'vix' && x.level !== 'sn')) {
-    const v = vx.value, p5v = last(vx.series, 5), tr = p5v === null ? '' : (v < p5v ? '5거래일 전보다 내려왔지만 ' : v > p5v ? '5거래일 전보다 올랐고 ' : '');
-    MEAN.vix = v >= TH.VIX1 ? `${tr}변동이 큰 구간이에요.` : '변동이 평소 수준이라 거래를 나눠야 할 이유는 크지 않아요.';
-  }
+  const vj = num(vx.value) !== null ? judgeVix(vx.value, last(vx.series, 5)) : null;
+  if (vj && items.find(x => x.key === 'vix' && x.level !== 'sn')) MEAN.vix = vj.read;
   const cvM = num(id.cape_percentile && id.cape_percentile.value);
   if (items.find(x => x.key === 'rate' && x.level !== 'sn')) {
     { const chR = last(t10.series, 20) !== null ? t10.value - last(t10.series, 20) : null;
@@ -1668,7 +1695,7 @@ function marketRead(d){
   const ACT = {
     sp: r2.on === true ? '손절하지 말고 계획을 유지하세요. 아래 대응 계획의 C 행을 확인하세요.' : '평소 계획을 유지하세요. 조정장 판정에 해당하게 되면 대응 계획의 C 행을 확인하세요.',
     nd: '지수 사이 비율을 점검할 때만 참고하세요. 그 밖에는 계획을 유지하세요.',
-    vix: num(vx.value) !== null && vx.value >= TH.VIX1 ? '계획된 매수는 유지하되, 거래를 한다면 며칠에 나눠서 하고 놀라서 서두르지 마세요.' : '평소대로 계획을 유지하세요.',
+    vix: vj ? vj.plan : '',
     rate: '금리만 보고 계획을 바꾸지 마세요. 주식 비중이 목표에서 ±5%p 안인지만 확인하세요.',
     usd: '환전은 한 번에 하지 말고 나눠서 하고, 환율 방향으로 매수 시점을 바꾸지 마세요.',
     credit: (typeof hyP !== 'undefined' && hyP !== null && hyP >= 90) || num(cr.value) >= 70 ? '계획은 유지하되 하이일드 변화를 계속 지켜보고, 신용 불안이 커지면 현금 여력을 점검하세요.' : '평소대로 계획을 유지하세요.',
@@ -1680,7 +1707,7 @@ function marketRead(d){
   /* 종합 해석: 위 항목에서 읽을 수 있는 현재 모습을 한 문장으로 */
   const sumParts = [];
   if (num(r2.drawdown_pct) !== null) sumParts.push(r2.drawdown_pct >= 10 || r2.close < r2.sma200 ? `S&P 500은 하락 중(고점 대비 −${f1m(r2.drawdown_pct)}%)` : `S&P 500은 고점 부근(−${f1m(r2.drawdown_pct)}%)`);
-  if (num(vx.value) !== null && fresh(vx.date, 'vix')) sumParts.push(`변동성은 ${vx.value >= TH.VIX2 ? '매우 높고' : vx.value >= TH.VIX1 ? '높고' : '평소 수준이고'}(VIX ${f1m(vx.value)})`);
+  if (num(vx.value) !== null && fresh(vx.date, 'vix')) sumParts.push(`변동성은 ${vj.level === 's2' ? '매우 높고' : vj.level === 's1' ? '높고' : '평소 수준이고'}(VIX ${f1m(vx.value)})`);
   if (num(cr.value) !== null) sumParts.push(`신용은 ${cr.value >= 70 ? '스트레스가 커지는 중이고' : (hyP !== null && hyP >= 90) ? '투자등급은 안정적이지만 하이일드는 높은 편이고' : '스트레스가 보이지 않고'}`);
   if (num(cp.value) !== null) sumParts.push(`밸류에이션은 ${cp.value >= 90 ? '역사적으로 비싼 편' : cp.value >= 70 ? '다소 비싼 편' : '비싸지 않은 편'}이에요`);
   const readLine = sumParts.length >= 2 ? sumParts.join(', ').replace(/, ([^,]*)$/, ', $1') + '.' : '';
@@ -1890,7 +1917,7 @@ const GLOSS = [
   {k:'corr', t:'조정(correction)', m:['조정(correction)','조정(correction'], d:'최고가에서 10~20% 정도 떨어진 상태를 흔히 말해요.', n:'"증시 조정 국면 진입"'},
   {k:'bear', t:'약세장(bear market)', m:['약세장'], d:'최고가에서 20% 이상 떨어진 상태를 흔히 말해요. 반대로 오르는 시장은 강세장(bull market)이라고 해요.', n:'"약세장 진입"'},
   {k:'fg', t:'Fear & Greed Index', m:['Fear & Greed Index','공포·탐욕 지수'], d:'CNN이 발표하는 투자 심리 지수(0~100)예요. 주가 모멘텀, 변동성(VIX), 풋/콜 비율 등 7가지를 합쳐 만들어요. 0에 가까울수록 공포, 100에 가까울수록 탐욕이에요.', n:'"공포·탐욕 지수 극단적 공포"'},
-  {k:'vix', t:'VIX(변동성지수)', m:['VIX'], d:'S&P500 옵션 가격으로 계산하는 향후 약 30일 변동성 기대치예요. 클수록 시장이 불안하다는 뜻이라 "공포지수"라고도 불러요. 이 화면은 15 미만 안정, 20~28 불안, 28 이상을 과열 경고로 봐요.', n:'"공포지수 VIX 급등"'},
+  {k:'vix', t:'VIX(변동성지수)', m:['VIX'], d:'S&P500 옵션 가격으로 계산하는 향후 약 30일 변동성 기대치예요. 클수록 시장이 불안하다는 뜻이라 "공포지수"라고도 불러요. 이 화면은 '+vixRangeText()+'으로 보고, 공포 구간을 ‘VIX 과열’ 경고로 써요.', n:'"공포지수 VIX 급등"'},
   {k:'fed', t:'연준(Fed)', m:['연준','Fed'], d:'미국의 중앙은행(연방준비제도)이에요. 기준금리를 정하고, 금리를 올리거나 내리는 결정이 전 세계 시장에 영향을 줘요.', n:'"연준 금리 인하", "FOMC"'},
   {k:'rate', t:'기준금리', m:['기준금리'], d:'중앙은행이 정하는 정책금리예요. 모든 대출·채권 금리의 바탕이 돼요.', n:'"기준금리 동결"'},
   {k:'ust', t:'국채 2년물·10년물', m:['10년물','2년물','국채 10년','국채 2년','US 10Y','US 2Y'], d:'미국 정부가 2년, 10년 만기로 돈을 빌릴 때 주는 금리예요. 2년물은 연준의 기준금리 전망에, 10년물은 장기 성장과 물가 전망에 민감해요.', n:'"10년물 금리 4% 돌파"'},

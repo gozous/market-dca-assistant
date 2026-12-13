@@ -161,11 +161,57 @@ def test_vix_level_matches_the_banner_threshold_and_macro_box(page, v, expect):
         assert "VIX — 주의" in r["box"]
 
 
-def test_banner_vix_threshold_equals_screen_threshold():
-    m = _re.search(r"inputs\.vix>=(\d+)\) risks\.push\('VIX 과열'\)", HTML)
-    th = _re.search(r"VIX2: (\d+)", HTML)
-    assert m and th and m.group(1) == th.group(1), "‘VIX 과열’ 경고 기준과 경계 기준이 달라졌어요"
+def test_banner_uses_the_single_vix_judgement_not_its_own_number():
+    assert "judgeVix(inputs.vix).level === 's2'" in HTML
+    assert not _re.search(r"inputs\.vix\s*>=\s*\d", HTML), "‘VIX 과열’ 경고에 숫자가 다시 박혔어요"
 
+
+def test_vix_numbers_live_only_in_TH(page):
+    """VIX 단계를 가르는 숫자(15·20·28)가 judgeVix/TH 밖에서 비교식으로 쓰이지 않는다."""
+    body = HTML.replace(HTML[HTML.index("function judgeVix"):HTML.index("function vixRangeText")], "")
+    assert not _re.search(r"vix[A-Za-z0-9_.]*\s*(>=|<|>)\s*(15|20|28)\b", body, _re.I)
+    assert not _re.search(r"\bv\s*<\s*(15|20|28)\b.*VIX|VIX.*\bv\s*<\s*(15|20|28)\b", body)
+
+
+def _vix_everywhere(page, v):
+    def f(d):
+        it = d["price_snapshot"]["macro"]["vix"]; it["value"] = v; it["series"][-1] = v
+        d["inputs"]["vix"] = v
+    d = copy.deepcopy(BASE); f(d)
+    return page.evaluate("""d => {
+      const j = judgeVix(d.price_snapshot.macro.vix.value, d.price_snapshot.macro.vix.series.slice(-6)[0]);
+      const m = marketRead(d), row = m.items.find(x => x.key === 'vix');
+      const card = macroAction({key: 'vix', kind: 'pct'}, d.price_snapshot.macro);
+      renderMacroStrategy(d);
+      const box = document.getElementById('macro-strategy').innerText;
+      const inp = Object.assign({}, d.inputs, {__missing: []});
+      const risk = (localCompute(inp).risk_warnings || []).includes('VIX 과열');
+      const note = macroNoteBody({key: 'vix'}, d.price_snapshot.macro);
+      return {j, row: {level: row.level, mean: row.mean, act: row.act}, card, box, risk, note, read: m.readLine};
+    }""", d)
+
+
+@pytest.mark.parametrize("v", [x / 2 for x in range(18, 91)] + [14.99, 15.0, 19.99, 20.0, 27.99, 28.0])
+def test_grid_vix_is_judged_the_same_on_every_screen(page, v):
+    r = _vix_everywhere(page, v)
+    j = r["j"]
+    assert r["row"]["level"] == j["level"]                                   # ① 단계
+    assert r["card"]["warn"] == (j["level"] != "s0")                         # ③ 카드 경고
+    assert (j["band"] and j["head"] in r["card"]["text"])                    # ③ 카드가 같은 문장
+    assert j["plan"] in r["card"]["text"] and j["plan"] == r["row"]["act"]   # 조언은 ①과 ③이 같은 문장
+    assert j["read"] == r["row"]["mean"] and j["read"] in r["card"]["text"]
+    assert ("VIX — " in r["box"]) == (j["level"] != "s0")                    # ③ 종합 박스
+    assert r["risk"] == (j["level"] == "s2")                                 # 맨 위 경고
+    assert j["name"] in r["note"] or j["level"] == "s2"                      # 카드 설명의 구간 이름
+    assert r["row"]["act"] and r["card"]["text"].count("대응 참고") == 1     # 조언 필수·한 벌
+
+
+def test_vix_advice_is_explanatory_and_never_contradicts_the_plan(page):
+    for v in (12, 17, 24, 33):
+        j = _vix_everywhere(page, v)["j"]
+        assert "±" in j["read"] and ("알려주지 않아요" in j["read"] or "읽을 것" in j["read"] or "뜻은 아니에요" in j["read"])
+        for bad in ("전량", "일시금으로 넣으세요", "팔으세요", "반등할 것", "곧 오릅니다"):
+            assert bad not in j["plan"] + j["read"]
 
 def test_macro_box_never_counts_more_alert_items_than_market_panel_marks(page):
     def m(d):
