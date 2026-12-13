@@ -772,17 +772,21 @@ function macroAction(card, macro){
     }
     case 'dxy': {
       const up = d !== null && d >= 1.5, down = d !== null && d <= -1.5;
-      return {text: `<b>대응 참고</b> · ${up ? '최근 한 달 달러가 강해졌어요.' : down ? '최근 한 달 달러가 약해졌어요.' : '달러 흐름이 비교적 안정적이에요.'}\n` +
-        (up ? '달러 강세기에는 원화 약세와 신흥국 변동성이 함께 오는 경향이 있어요. 달러 환전도 한 번에 하지 말고 나눠서 하는 것이 일반적이에요.'
+      const kd = macroDelta(macro && macro.usd_krw, 'pct');            // 같은 기간 원/달러 변화(%)
+      const split = kd !== null && up && kd < 1.5;                      // 달러지수는 올랐는데 원/달러는 그만큼 오르지 않음
+      const krwNote = kd === null ? '' : `\n다만 같은 기간 원/달러 환율은 ${kd >= 0 ? '+' : ''}${kd.toFixed(1)}%예요. 달러지수는 유로·엔 등 주요 통화와의 비교라서, 원화는 이와 다르게 움직일 수 있어요.`;
+      return {text: `<b>대응 참고</b> · ${up ? '최근 한 달 달러가 주요 통화 대비 강해졌어요.' : down ? '최근 한 달 달러가 주요 통화 대비 약해졌어요.' : '달러 흐름이 비교적 안정적이에요.'}\n` +
+        (up ? (split ? '' : '달러 강세기에는 원화 약세와 신흥국 변동성이 함께 오는 경향이 있어요. ') + '달러 환전은 한 번에 하지 말고 나눠서 하는 것이 일반적이에요.' + (split ? krwNote : '')
             : down ? '달러 약세는 원화 환산 수익률에 불리하게 작용할 수 있어요. 환율 방향으로 매수 시점을 바꾸지는 마세요.'
             : '특별히 바꿀 점은 없어요.'), warn: up};
     }
     case 'usd_krw': {
       const up = d !== null && d >= 3, down = d !== null && d <= -3;
+      const dxd = macroDelta(macro && macro.dxy, 'pct');
       return {text: `<b>대응 참고</b> · ${up ? '최근 한 달 원화가 약해졌어요(환율 상승).' : down ? '최근 한 달 원화가 강해졌어요(환율 하락).' : '환율 움직임이 크지 않아요.'}\n` +
         (up ? '같은 금액으로 살 수 있는 미국 주식이 줄어요. 환율이 높다고 매수를 미루기보다, 환전을 나눠서 하고 환율 위험을 얼마나 감수할지(환헤지 여부)는 본인 상황에 맞게 정하세요.'
             : down ? '환율이 내려가면 환전에는 유리하지만 이미 보유한 달러 자산의 원화 가치는 줄어요. 환율 방향으로 매수 시점을 바꾸지는 마세요.'
-            : '환전 시점을 따로 노릴 필요는 없어요. 정기적으로 나눠서 환전하세요.'), warn: up};
+            : '환전 시점을 따로 노릴 필요는 없어요. 정기적으로 나눠서 환전하세요.' + (dxd !== null && dxd >= 1.5 && d !== null && d < 1.5 ? `\n달러지수는 같은 기간 ${dxd >= 0 ? '+' : ''}${dxd.toFixed(1)}% 올랐지만 원/달러 환율은 ${d >= 0 ? '+' : ''}${d.toFixed(1)}%예요. 원화는 달러지수만큼 약해지지 않았어요.` : '')), warn: up};
     }
     case 'vix': {
       if (v < 15) return {text: '<b>대응 참고</b> · 시장이 매우 안정적이에요.\n변동성이 낮을 때는 과신하기 쉬워요. 평소 계획대로 정기 매수만 유지하세요.', warn: false};
@@ -967,7 +971,7 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-11-30.1';
+const APP_VERSION = '2026-12-13.1';
 function fmtKst(iso){
   const t = new Date(iso); if (isNaN(t)) return '—';
   const p = new Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}).formatToParts(t)
@@ -1636,7 +1640,8 @@ function marketRead(d){
   }
   if (items.find(x => x.key === 'usd' && x.level !== 'sn')) {
     const p20d = last(dx.series, 20), chd = p20d ? (dx.value / p20d - 1) * 100 : null;
-    if (chd !== null) MEAN.usd = chd >= 1.5 ? '달러 강세 흐름이에요. 달러 환전은 한 번에 하지 말고 나눠서 하세요.' : chd <= -1.5 ? '달러 약세 흐름이에요. 원화 환산 수익률에는 불리하지만, 환율 방향으로 거래 시점을 바꾸지는 마세요.' : '환율이 크게 움직이지 않아 환전 시점을 따로 정할 필요는 없어요.';
+    const kdM = (() => { const sr = ((mc.usd_krw || {}).series || []).filter(Number.isFinite); if (sr.length < 2) return null; const k = Math.min(21, sr.length - 1); return (sr[sr.length - 1] / sr[sr.length - 1 - k] - 1) * 100; })();
+    if (chd !== null) MEAN.usd = chd >= 1.5 ? '달러가 주요 통화 대비 강해졌어요' + (kdM !== null ? `(원/달러는 같은 기간 ${kdM >= 0 ? '+' : ''}${kdM.toFixed(1)}%로 ${kdM < 1.5 ? '따로 움직였어요' : '함께 올랐어요'})` : '') + '. 달러 환전은 한 번에 하지 말고 나눠서 하세요.' : chd <= -1.5 ? '달러 약세 흐름이에요. 원화 환산 수익률에는 불리하지만, 환율 방향으로 거래 시점을 바꾸지는 마세요.' : '환율이 크게 움직이지 않아 환전 시점을 따로 정할 필요는 없어요.';
   }
   const hyP = num(d.inputs && d.inputs.hy_3y_percentile), hyD = id.hy_3y_percentile || {};
   if (items.find(x => x.key === 'credit' && x.level !== 'sn')) {

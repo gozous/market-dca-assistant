@@ -75,3 +75,23 @@ def test_high_yield_card_is_not_called_optimistic_when_percentile_is_high(page):
             const r = macroAction({key: 'hy_oas'}, {hy_oas: {value: v, series: [v, v]}}); todayData = old; return r.text; }""", [3.77, hy_pct])
     assert "낙관적" not in card(97) and "높은 편" in card(97)
     assert "낙관적" in card(40)
+
+
+def _fx(page, dxy_series, krw_series):
+    return page.evaluate("""([dx, kr]) => {
+      const mk = a => ({value: a[a.length - 1], series: a});
+      const macro = {dxy: mk(dx), usd_krw: mk(kr)};
+      return {dxy: macroAction({key: 'dxy', kind: 'pct'}, macro).text, krw: macroAction({key: 'usd_krw', kind: 'pct'}, macro).text};
+    }""", [dxy_series, krw_series])
+
+
+def test_dollar_index_up_but_won_flat_cards_do_not_contradict(page):
+    # 달러지수 +2.5%, 원/달러 −0.8%(사용자가 본 화면과 같은 상황)
+    out = _fx(page, [100.0] * 20 + [102.5], [1335.0] * 20 + [1324.0])
+    assert "원화 약세와 신흥국" not in out["dxy"] and "원/달러 환율은 -0.8%" in out["dxy"]
+    assert "달러지수는 같은 기간 +2.5%" in out["krw"] and "약해지지 않았어요" in out["krw"]
+
+
+def test_dollar_and_won_moving_together_keeps_the_general_warning(page):
+    out = _fx(page, [100.0] * 20 + [102.5], [1300.0] * 20 + [1345.0])
+    assert "원화 약세와 신흥국" in out["dxy"] and "함께 올랐어요" not in out["krw"]
