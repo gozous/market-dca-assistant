@@ -99,3 +99,26 @@ def test_dollar_cards_keep_the_action_but_not_the_unverified_generalization(page
         out = _fx(page, dxy, krw)
         assert "나눠서" in out["dxy"] and "대응 참고" in out["dxy"]
         assert "신흥국" not in out["dxy"] and "경향이 있어요" not in out["dxy"]
+
+
+def test_every_macro_card_with_a_value_has_an_action(page):
+    """③의 모든 지표 카드는 값이 있으면 '대응 참고'(조언)가 있어야 한다(프로그램 목적: 반응이 아니라 대응)."""
+    missing = page.evaluate("""() => {
+      const macro = todayData.price_snapshot.macro, out = [];
+      MACRO_CARDS.forEach(c => { if (macroVal(macro, c.key) !== null) { const a = macroAction(c, macro); if (!a || !/대응 참고/.test(a.text)) out.push(c.key); } });
+      return out;
+    }""")
+    assert missing == [], f"조언이 없는 카드: {missing}"
+
+
+def test_every_judged_market_row_has_an_action(page):
+    """① 시장 상황의 판단 가능한 모든 행에 '대응' 줄이 있어야 한다."""
+    r = page.evaluate("d => marketRead(d).items.filter(x => x.level !== 'sn').filter(x => !x.act).map(x => x.key)", BASE)
+    assert r == [], f"대응이 없는 행: {r}"
+
+
+def test_action_lines_never_tell_to_buy_in_lump_sum_or_sell_on_signal(page):
+    """대응 문장은 계획 기본값(유지·분할·±5%p)과 반대로 가지 않는다."""
+    acts = page.evaluate("d => marketRead(d).items.map(x => x.act || '')", BASE)
+    for a in acts:
+        assert "전량" not in a and "일시금으로 넣으세요" not in a and "팔으세요" not in a, a

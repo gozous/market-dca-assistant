@@ -82,6 +82,7 @@
   .facts{grid-column:1 / -1; font-size:13px; line-height:1.7; color:var(--text); margin-top:8px; padding:8px 10px; border-left:3px solid var(--border,#8884); background:rgba(127,127,127,.08); border-radius:4px;}
   .facts b{font-weight:600;}
   .src{grid-column:1 / -1; font-size:12px; line-height:1.7; color:var(--text-dim); margin-top:8px;}
+  .mkt-act{margin-top:3px; color:var(--text);}
   .mkt-mean{margin-top:4px; color:var(--text);}
   .mkt-crit{font-size:12px; color:var(--text-dim); margin-top:2px;}
   .exp-more{grid-column:1 / -1; margin-top:6px; font-size:12.5px; color:var(--text-dim);}
@@ -770,6 +771,13 @@ function macroAction(card, macro){
         : '특별히 바꿀 점은 없어요. 정기 매수를 그대로 유지하세요.';
       return {text: `<b>대응 참고</b> · ${state}\n${how}`, warn: up};
     }
+    case 'us_10y_real': {
+      const upR = d !== null && d >= 0.25, downR = d !== null && d <= -0.25;
+      return {text: `<b>대응 참고</b> · ${upR ? '최근 한 달 실질금리가 올랐어요.' : downR ? '최근 한 달 실질금리가 내렸어요.' : '실질금리가 한 달 새 크게 변하지 않았어요.'}\n` +
+        (upR ? '실질금리가 오르면 성장주 가치평가에 부담이 될 수 있어요(나스닥 쪽 변동이 커질 수 있어요). 금리만 보고 계획을 바꾸지 말고, 주식 비중이 목표에서 ±5%p 안인지 확인하세요.'
+             : downR ? '실질금리가 내리면 주식 가치평가에는 부담이 줄지만, 이것만으로 매수를 늘리지는 마세요. 정해진 일정을 유지하세요.'
+             : '특별히 바꿀 점은 없어요. 계획을 유지하세요.'), warn: upR};
+    }
     case 'dxy': {
       const up = d !== null && d >= 1.5, down = d !== null && d <= -1.5;
       const kd = macroDelta(macro && macro.usd_krw, 'pct');            // 같은 기간 원/달러 변화(%)
@@ -970,7 +978,7 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-12-13.2';
+const APP_VERSION = '2026-12-13.3';
 function fmtKst(iso){
   const t = new Date(iso); if (isNaN(t)) return '—';
   const p = new Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}).formatToParts(t)
@@ -1629,7 +1637,7 @@ function marketRead(d){
   }
   if (items.find(x => x.key === 'vix' && x.level !== 'sn')) {
     const v = vx.value, p5v = last(vx.series, 5), tr = p5v === null ? '' : (v < p5v ? '5거래일 전보다 내려왔지만 ' : v > p5v ? '5거래일 전보다 올랐고 ' : '');
-    MEAN.vix = v >= 20 ? `${tr}변동이 큰 구간이에요. 거래를 한다면 며칠에 나눠서 하는 쪽이 가격 부담이 적어요.` : '변동이 평소 수준이라 거래를 나눠야 할 이유는 크지 않아요.';
+    MEAN.vix = v >= 20 ? `${tr}변동이 큰 구간이에요.` : '변동이 평소 수준이라 거래를 나눠야 할 이유는 크지 않아요.';
   }
   const cvM = num(id.cape_percentile && id.cape_percentile.value);
   if (items.find(x => x.key === 'rate' && x.level !== 'sn')) {
@@ -1640,7 +1648,7 @@ function marketRead(d){
   if (items.find(x => x.key === 'usd' && x.level !== 'sn')) {
     const p20d = last(dx.series, 20), chd = p20d ? (dx.value / p20d - 1) * 100 : null;
     const kdM = (() => { const sr = ((mc.usd_krw || {}).series || []).filter(Number.isFinite); if (sr.length < 2) return null; const k = Math.min(21, sr.length - 1); return (sr[sr.length - 1] / sr[sr.length - 1 - k] - 1) * 100; })();
-    if (chd !== null) MEAN.usd = chd >= 1.5 ? '달러가 주요 통화 대비 강해졌어요' + (kdM !== null ? `(원/달러는 같은 기간 ${kdM >= 0 ? '+' : ''}${kdM.toFixed(1)}%로 ${kdM < 1.5 ? '따로 움직였어요' : '함께 올랐어요'})` : '') + '. 달러 환전은 한 번에 하지 말고 나눠서 하세요.' : chd <= -1.5 ? '달러 약세 흐름이에요. 원화 환산 수익률에는 불리하지만, 환율 방향으로 거래 시점을 바꾸지는 마세요.' : '환율이 크게 움직이지 않아 환전 시점을 따로 정할 필요는 없어요.';
+    if (chd !== null) MEAN.usd = chd >= 1.5 ? '달러가 주요 통화 대비 강해졌어요' + (kdM !== null ? `(원/달러는 같은 기간 ${kdM >= 0 ? '+' : ''}${kdM.toFixed(1)}%로 ${kdM < 1.5 ? '따로 움직였어요' : '함께 올랐어요'})` : '') + '.' : chd <= -1.5 ? '달러 약세 흐름이에요. 원화 환산 수익률에는 불리하지만, 환율 방향으로 거래 시점을 바꾸지는 마세요.' : '환율이 크게 움직이지 않아 환전 시점을 따로 정할 필요는 없어요.';
   }
   const hyP = num(d.inputs && d.inputs.hy_3y_percentile), hyD = id.hy_3y_percentile || {};
   if (items.find(x => x.key === 'credit' && x.level !== 'sn')) {
@@ -1650,7 +1658,18 @@ function marketRead(d){
   if (items.find(x => x.key === 'val' && x.level !== 'sn')) {
     MEAN.val = cp.value >= 90 ? '역사적으로 비싼 구간이에요. 하락했어도 아직 싸다고 보기 어려워서, ‘저점이니 공격적으로’의 근거로는 약해요.' : cp.value >= 70 ? '다소 비싼 편이에요. 하락했어도 싼 구간까지는 아니에요.' : '역사적으로 비싸지 않아, 하락 구간의 매수 부담이 상대적으로 작아요.';
   }
-  items.forEach(x => { x.mean = MEAN[x.key] || ''; });
+  const ACT = {
+    sp: r2.on === true ? '손절하지 말고 계획을 유지하세요. 아래 대응 계획의 C 행을 확인하세요.' : '평소 계획을 유지하세요. 조정장 판정에 해당하게 되면 대응 계획의 C 행을 확인하세요.',
+    nd: '지수 사이 비율을 점검할 때만 참고하세요. 그 밖에는 계획을 유지하세요.',
+    vix: num(vx.value) !== null && vx.value >= 20 ? '계획된 매수는 유지하되, 거래를 한다면 며칠에 나눠서 하고 놀라서 서두르지 마세요.' : '평소대로 계획을 유지하세요.',
+    rate: '금리만 보고 계획을 바꾸지 마세요. 주식 비중이 목표에서 ±5%p 안인지만 확인하세요.',
+    usd: '환전은 한 번에 하지 말고 나눠서 하고, 환율 방향으로 매수 시점을 바꾸지 마세요.',
+    credit: (typeof hyP !== 'undefined' && hyP !== null && hyP >= 90) || num(cr.value) >= 70 ? '계획은 유지하되 하이일드 변화를 계속 지켜보고, 신용 불안이 커지면 현금 여력을 점검하세요.' : '평소대로 계획을 유지하세요.',
+    val: num(cp.value) >= 70 ? '하락했다고 일시금으로 넣지 말고 정해진 일정대로 사세요.' : '평소대로 계획을 유지하세요.',
+    ey: '참고만 하세요. 계획을 바꿀 이유는 아니에요.',
+    fg: '심리 지표만 보고 사거나 팔지 마세요. 계획된 일정을 유지하세요.'
+  };
+  items.forEach(x => { x.mean = MEAN[x.key] || ''; x.act = x.level === 'sn' ? '' : (ACT[x.key] || ''); });
   /* 종합 해석: 위 항목에서 읽을 수 있는 현재 모습을 한 문장으로 */
   const sumParts = [];
   if (num(r2.drawdown_pct) !== null) sumParts.push(r2.drawdown_pct >= 10 || r2.close < r2.sma200 ? `S&P 500은 하락 중(고점 대비 −${f1m(r2.drawdown_pct)}%)` : `S&P 500은 고점 부근(−${f1m(r2.drawdown_pct)}%)`);
@@ -1671,7 +1690,7 @@ function renderMarket(){
   if (!m) { el.textContent = '시장 데이터를 불러오지 못했어요. 다음 자동 실행 후 다시 확인하세요.'; return; }
   const lab = {s0: '해당 없음', s1: '주의', s2: '경계', si: '참고', sn: '판단 불가'};
   el.innerHTML = (m.readLine ? `<div class="mkt-read" style="margin-bottom:8px; line-height:1.7;"><b>종합 해석</b>: ${m.readLine}</div>` : '') + `<div class="mkt-head" style="color:var(--text);">${m.head}${m.graded ? ` <span style="font-size:13px; font-weight:400; color:var(--text-dim);">(경계 ${m.n2}개${m.n2 ? '[' + m.alertNames + ']' : ''} · 주의 ${m.n1}개 · 판정 ${m.graded}개 중)</span>` : ''}</div>` +
-    m.items.map(x => `<div class="mkt-row"><div class="nm">${x.name}<span class="sub">${x.sub}</span></div><div><span class="mkt-b ${x.level}">${lab[x.level]}</span>${x.text}${x.mean ? `<div class="mkt-mean">→ ${x.mean}</div>` : ''}${x.crit ? `<div class="mkt-crit">${x.crit} (표시용 기준, 검증 안 됨)</div>` : ''}</div></div>`).join('');
+    m.items.map(x => `<div class="mkt-row"><div class="nm">${x.name}<span class="sub">${x.sub}</span></div><div><span class="mkt-b ${x.level}">${lab[x.level]}</span>${x.text}${x.mean ? `<div class="mkt-mean">→ ${x.mean}</div>` : ''}${x.act ? `<div class="mkt-act"><b>대응</b> · ${x.act}</div>` : ''}${x.crit ? `<div class="mkt-crit">${x.crit} (표시용 기준, 검증 안 됨)</div>` : ''}</div></div>`).join('');
 }
 function planState(){
   const m = marketRead(todayData), sig = todayData && todayData.reduction_signals, r2 = (sig && sig.R2) || {};
