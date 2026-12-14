@@ -88,7 +88,7 @@ def _fx(page, dxy_series, krw_series):
 def test_dollar_index_up_but_won_flat_cards_do_not_contradict(page):
     # 달러지수 +2.5%, 원/달러 −0.8%(사용자가 본 화면과 같은 상황)
     out = _fx(page, [100.0] * 20 + [102.5], [1335.0] * 20 + [1324.0])
-    assert "원화 약세와 신흥국" not in out["dxy"] and "원/달러 환율은 -0.8%" in out["dxy"]
+    assert "원화 약세와 신흥국" not in out["dxy"] and "원/달러 환율은 −0.8%" in out["dxy"]
     assert "달러지수는 같은 기간 +2.5%" in out["krw"] and "약해지지 않았어요" in out["krw"]
 
 
@@ -248,3 +248,116 @@ def test_plan_rows_do_not_forbid_the_cash_deployment_the_ladder_prescribes(page)
 def test_score_panel_states_which_advice_wins(page):
     txt = page.evaluate("() => document.getElementById('score-details').innerText")
     assert "지금 할 일’을 따르세요" in txt or "지금 할 일'을 따르세요" in txt
+
+
+# ===================== 금리·달러·환율·신용: 값 격자 일관성 =====================
+def _set_series(d, key, prev, cur):
+    it = d["price_snapshot"]["macro"][key]
+    it["series"] = [prev] * 40 + [cur] * 20
+    it["value"] = cur
+
+
+def _all_screens(page, d):
+    return page.evaluate("""d => {
+      const m = marketRead(d), lv = {}, mean = {}, act = {};
+      m.items.forEach(x => { lv[x.key] = x.level; mean[x.key] = x.mean; act[x.key] = x.act; });
+      renderMacroStrategy(d);
+      const box = document.getElementById('macro-strategy').innerText;
+      const mc = d.price_snapshot.macro, old = todayData; todayData = d;
+      const card = {};
+      ['us_10y', 'us_2y', 'dxy', 'usd_krw', 'hy_oas'].forEach(k => { const r = macroAction({key: k, kind: k.startsWith('us_') ? 'diff' : 'pct'}, mc); card[k] = r; });
+      todayData = old;
+      return {lv, mean, act, box, card};
+    }""", d)
+
+
+RATE_GRID = [(v, ch) for v in (3.5, 4.5, 4.99, 5.0, 5.4) for ch in (-0.6, -0.26, -0.2, 0.0, 0.24, 0.25, 0.49, 0.5, 0.8)]
+
+@pytest.mark.parametrize("v,ch", RATE_GRID)
+def test_grid_rate_same_level_on_every_screen(page, v, ch):
+    d = copy.deepcopy(BASE); _set_series(d, "us_10y", round(v - ch, 4), v)
+    r = _all_screens(page, d); j = page.evaluate("([v, ch]) => judgeRate('10y', v, ch)", [v, round(v - (v - ch), 6)])
+    assert r["lv"]["rate"] == j["level"]
+    assert r["card"]["us_10y"]["warn"] == (j["level"] != "s0")
+    assert j["plan"] in r["card"]["us_10y"]["text"] and j["plan"] == r["act"]["rate"]
+    assert j["read"] == r["mean"]["rate"] and j["read"] in r["card"]["us_10y"]["text"]
+    assert ("10년 금리 — " in r["box"]) == (j["level"] != "s0")
+
+
+DXY_GRID = [(dx, kr) for dx in (-3.5, -1.6, 0.0, 1.4, 1.51, 2.9, 3.01, 4.0) for kr in (-4.0, -0.8, 0.0, 1.51, 2.9, 3.01, 5.0)]
+
+@pytest.mark.parametrize("dx,kr", DXY_GRID)
+def test_grid_dollar_and_won_never_contradict(page, dx, kr):
+    d = copy.deepcopy(BASE); _set_series(d, "dxy", 100.0, round(100.0 * (1 + dx / 100), 4)); _set_series(d, "usd_krw", 1300.0, round(1300.0 * (1 + kr / 100), 4))
+    r = _all_screens(page, d); dxy, krw = r["card"]["dxy"]["text"], r["card"]["usd_krw"]["text"]
+    lvd = "s2" if dx >= 3 else "s1" if dx >= 1.5 else "s0"  # 경계값은 부동소수점 오차를 피해 0.01 위로 잡았다
+    assert r["lv"]["usd"] == lvd and r["card"]["dxy"]["warn"] == (lvd != "s0") and r["mean"]["usd"] in dxy
+    assert r["act"]["usd"] in dxy
+    assert ("원/달러 — " in r["box"]) == (kr >= 3) and r["card"]["usd_krw"]["warn"] == (kr >= 3)
+    for t in (dxy, krw):
+        assert "신흥국" not in t and "경향이 있어요" not in t and "대응 참고" in t
+    # 달러지수는 올랐는데 원화는 그만큼 안 약해졌다면 두 카드가 서로 그 사실을 말한다
+    if dx >= 1.5 and kr < 1.5:
+        assert "달러지수만큼 약해지지 않았어요" in dxy
+    if dx >= 1.5 and kr >= 1.5:
+        assert "원화도 함께" in dxy
+
+
+CREDIT_GRID = [(b, hy, hp) for b in (40, 69.9, 70, 89.9, 90, 97) for hy in (3.0, 3.9, 4.0, 5.9, 6.0, 7.9, 8.0) for hp in (40, 89.9, 90, 97)]
+
+@pytest.mark.parametrize("b,hy,hp", CREDIT_GRID)
+def test_grid_credit_row_and_high_yield_card_agree(page, b, hy, hp):
+    d = copy.deepcopy(BASE)
+    d["reduction_signals"]["R3"]["value"] = b; d["inputs"]["hy_3y_percentile"] = hp; _set_series(d, "hy_oas", hy, hy)
+    r = _all_screens(page, d); lv = r["lv"]["credit"]; mean = r["mean"]["credit"]; card = r["card"]["hy_oas"]
+    hy_alert = hy >= 6 or hp >= 90
+    baa_lvl = 2 if b >= 90 else 1 if b >= 70 else 0
+    assert card["warn"] == hy_alert                                           # 하이일드 카드의 경고는 하이일드 기준만
+    assert (lv != "s0") == (hy_alert or baa_lvl > 0)                          # ① 단계는 둘 중 높은 쪽
+    if hy_alert:
+        assert lv != "s0" and "스트레스가 없어요" not in mean                 # 카드는 ‘높음’인데 행이 ‘없음’이던 모순
+    if lv != "s0":
+        assert "스트레스가 없어요" not in mean
+    if lv == "s0":
+        assert "스트레스가 없어요" in mean
+    assert ("신용(회사채) — " in r["box"]) == (lv != "s0")
+    if hy_alert and baa_lvl == 0:
+        assert "하이일드" in mean
+    assert r["act"]["credit"] and "대응 참고" in card["text"]
+
+
+def test_one_month_window_is_the_same_in_row_and_card(page):
+    """① 행은 20거래일, ③ 카드는 21관측치를 쓰던 어긋남: 경계값(+0.25%p)에서 둘이 갈리지 않는다."""
+    d = copy.deepcopy(BASE)
+    it = d["price_snapshot"]["macro"]["us_10y"]; it["value"] = 4.30
+    it["series"] = [4.0] * 39 + [4.05] + [4.30] * 20   # 20거래일 전 4.05(+0.25), 21거래일 전 4.00(+0.30)
+    r = _all_screens(page, d)
+    assert r["lv"]["rate"] == "s1" and r["card"]["us_10y"]["warn"] is True
+
+
+def test_dollar_index_note_has_no_unverified_emerging_market_claim():
+    assert "신흥국 자금 유출" not in HTML
+
+
+@pytest.mark.parametrize("args,expect", [
+    ((4.99, 0.0), "s0"), ((5.0, 0.0), "s1"), ((4.0, 0.24), "s0"), ((4.0, 0.25), "s1"), ((4.0, 0.49), "s1"), ((4.0, 0.5), "s2"), ((4.0, -0.9), "s0"),
+])
+def test_rate_thresholds_match_the_written_criteria(page, args, expect):
+    """판정 함수끼리 일치하는 것과 별개로, 화면에 적힌 기준(10년물 5%·20거래일 +0.25/+0.5%p)과 실제 판정이 같은지 본다."""
+    assert page.evaluate("([v, ch]) => judgeRate('10y', v, ch).level", list(args)) == expect
+
+
+@pytest.mark.parametrize("args,expect", [
+    ((3.0, 89.9), "s0"), ((3.0, 90), "s1"), ((5.9, 40), "s0"), ((5.9, 95), "s1"), ((6.0, 40), "s2"), ((8.0, 40), "s2"),
+])
+def test_high_yield_thresholds_match_the_written_criteria(page, args, expect):
+    assert page.evaluate("([v, p]) => judgeHy(v, p).level", list(args)) == expect
+
+
+def test_display_thresholds_equal_the_validated_rule_thresholds(page):
+    """① 단독 행(낙폭·밸류·신용 백분위)은 판정 함수가 하나뿐이라 화면끼리 어긋날 일은 없지만,
+    ‘대응 계획·판정’ 카드가 쓰는 검증 규칙(reduction_signals.thresholds)과 숫자가 달라지면 같은 지표를 두 번 다르게 부르게 된다."""
+    th = BASE["reduction_signals"]["thresholds"]
+    ui = page.evaluate("() => TH")
+    assert ui["DD2"] == th["drawdown_pct"], "경계 낙폭 기준이 조정장 판정(−10%)과 달라졌어요"
+    assert ui["PCT2"] == th["cape_percentile"] == th["credit_percentile"], "경계 백분위 기준이 ‘시장이 비쌈’·‘신용 불안’ 판정과 달라졌어요"
