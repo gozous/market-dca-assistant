@@ -361,3 +361,94 @@ def test_display_thresholds_equal_the_validated_rule_thresholds(page):
     ui = page.evaluate("() => TH")
     assert ui["DD2"] == th["drawdown_pct"], "경계 낙폭 기준이 조정장 판정(−10%)과 달라졌어요"
     assert ui["PCT2"] == th["cape_percentile"] == th["credit_percentile"], "경계 백분위 기준이 ‘시장이 비쌈’·‘신용 불안’ 판정과 달라졌어요"
+
+
+# ===================== 낙폭·밸류·주식 vs 국채·심리: 3줄 형식과 기준 =====================
+def _rows(page, d):
+    return page.evaluate("d => { const m = marketRead(d), o = {}; m.items.forEach(x => o[x.key] = {level: x.level, what: x.what, mean: x.mean, act: x.act, text: x.text}); return {rows: o, line: m.readLine}; }", d)
+
+
+def test_every_judged_row_has_what_meaning_and_plan(page):
+    r = _rows(page, copy.deepcopy(BASE))["rows"]
+    for k, x in r.items():
+        if x["level"] == "sn":
+            continue
+        assert x["what"] and x["mean"] and x["act"], (k, x)
+
+
+def test_rendered_rows_show_the_three_labels(page):
+    html = page.evaluate("() => { renderMarket(); return document.getElementById('mkt-body').innerText; }")
+    assert html.count("무엇을 재나") >= 8 and html.count("지금 값") >= 8 and html.count("계획 ·") >= 8
+
+
+@pytest.mark.parametrize("dd,up,expect", [(4.9, True, "s0"), (5.0, True, "s1"), (4.0, False, "s1"), (9.9, True, "s1"), (10.0, True, "s2")])
+def test_sp_thresholds_match_written_criteria(page, dd, up, expect):
+    def m(d):
+        r2 = d["reduction_signals"]["R2"]; r2["drawdown_pct"] = dd; r2["close"] = 100.0; r2["sma200"] = 90.0 if up else 110.0
+        r2["high"] = 100.0 / (1 - dd / 100); r2["on"] = (dd >= 10 and not up)
+    d = copy.deepcopy(BASE); m(d)
+    assert _rows(page, d)["rows"]["sp"]["level"] == expect
+
+
+def test_sp_text_matches_the_state(page):
+    def mk(dd, up, on):
+        d = copy.deepcopy(BASE); r2 = d["reduction_signals"]["R2"]
+        r2.update(drawdown_pct=dd, close=100.0, sma200=90.0 if up else 110.0, high=100.0 / (1 - dd / 100), on=on)
+        return _rows(page, d)
+    on = mk(12.0, False, True)["rows"]["sp"]
+    assert "이미 해당해요" in on["mean"] and "C 행" in on["act"] and "손절하지 않아요" in on["act"]
+    near = mk(9.6, False, False)
+    assert "0.4%p 모자라요" in near["rows"]["sp"]["mean"] and "0.4%p 남았어요" in near["line"]
+    above = mk(6.0, True, False)["rows"]["sp"]
+    assert "평균 위" in above["mean"] and "이미 해당" not in above["mean"]
+
+
+@pytest.mark.parametrize("pct,expect", [(69.9, "s0"), (70, "s1"), (89.9, "s1"), (90, "s2")])
+def test_valuation_thresholds_match_written_criteria(page, pct, expect):
+    d = copy.deepcopy(BASE); d["reduction_signals"]["R1"]["value"] = pct
+    row = _rows(page, d)["rows"]["val"]
+    assert row["level"] == expect
+    assert ("일정을 앞당겨" in row["act"]) == (expect != "s0") and ("낮거나 같았어요" in row["mean"])
+
+
+def test_nasdaq_row_never_says_more_when_it_fell_less(page):
+    def mk(nd, sp):
+        d = copy.deepcopy(BASE); d["price_snapshot"]["nasdaq100_drawdown_pct"] = nd; d["reduction_signals"]["R2"]["drawdown_pct"] = sp
+        return _rows(page, d)["rows"]["nd"]["mean"]
+    assert "더 내렸어요" in mk(15.7, 9.6) and "덜 내렸어요" in mk(5.0, 9.6) and "비슷해요" in mk(9.0, 9.6)
+
+
+@pytest.mark.parametrize("v,wk,band,word", [(15, 30, "극단적 공포", "더 커졌어요"), (24, 34, "공포", "더 커졌어요"), (50, 50, "보통", "같아요"), (70, 55, "탐욕", "나아졌어요"), (90, 80, "극단적 탐욕", "나아졌어요")])
+def test_fear_greed_row_names_the_band_and_trend_correctly(page, v, wk, band, word):
+    d = copy.deepcopy(BASE); d["input_details"]["fear_greed"]["value"] = v; d["input_details"]["fear_greed"]["week_ago"] = wk
+    mean = _rows(page, d)["rows"]["fg"]["mean"]
+    assert f'"{band}" 구간' in mean and word in mean
+    assert "바닥이나 꼭대기라는 신호는 아니에요" in mean
+
+
+def test_equity_vs_bond_meaning_matches_the_sign(page):
+    def mk(tips):
+        d = copy.deepcopy(BASE); now = d["price_snapshot"]["macro"]["us_10y"]
+        d["price_snapshot"]["macro"]["us_10y_real"] = {"value": tips, "date": now["date"], "series": [tips, tips], "series_start": now["date"]}
+        return _rows(page, d)["rows"]["ey"]["mean"]
+    assert "불리하지 않다는 뜻" in mk(4.0) and "높다는 뜻이에요" in mk(1.0) and "불리하지 않다는 뜻" not in mk(1.0)
+    assert "%p 높아요" in mk(4.0) and "%p 낮아요" in mk(1.0)   # 부호가 뒤집히면 문장 앞뒤가 서로 어긋난다
+
+
+def test_summary_line_does_not_embed_the_long_sp_paragraph(page):
+    d = copy.deepcopy(BASE); r2 = d["reduction_signals"]["R2"]
+    r2.update(drawdown_pct=9.6, close=100.0, sma200=110.0, high=100.0 / (1 - 0.096), on=False)
+    line = _rows(page, d)["line"]
+    assert "현황이고, 더 떨어질지는" not in line and "0.4%p 남았어요" in line
+
+
+def test_sp_gap_to_average_is_measured_against_the_average(page):
+    d = copy.deepcopy(BASE); r2 = d["reduction_signals"]["R2"]
+    r2.update(drawdown_pct=9.6, close=7066.0, sma200=7374.0, high=7817.0, on=False)
+    assert "평균보다 약 4.2% 아래" in _rows(page, d)["rows"]["sp"]["mean"]       # (7374−7066)/7374, 평균이 기준
+
+
+def test_fear_greed_difference_uses_the_numbers_shown_on_screen(page):
+    d = copy.deepcopy(BASE); d["input_details"]["fear_greed"]["value"] = 24.4; d["input_details"]["fear_greed"]["week_ago"] = 33.6
+    mean = _rows(page, d)["rows"]["fg"]["mean"]
+    assert "일주일 전(34)보다 10 내려" in mean                                   # 24와 34로 보이는데 '9 내려'라고 쓰면 어긋난다
