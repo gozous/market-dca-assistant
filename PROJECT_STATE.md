@@ -47,7 +47,7 @@ The user approved the split-repository migration on 2026-12-15. No repository vi
 - [x] Connect successful daily updates to the reusable publishing workflow; publishing remains skipped until `PAGES_DEPLOY_ENABLED=true`.
 - [x] Add manual full-history Gitleaks scan using full-depth checkout, redaction, and no SARIF artifact/job summary.
 - [x] Add deployment runbook and migration checkpoint.
-- [x] Parse both workflow YAML files and check the deployment allowlist against the current page's data references.
+- [x] Parse all three workflow YAML files, Bash run blocks, embedded Python, and check the deployment allowlist against the current page's data references.
 - [ ] User-side GitHub administration: create public staging repository and enable Pages.
 - [ ] Obtain independent QA review and merge preparation PR to current `main` (publishing gate remains disabled).
 - [ ] Run full-history secret scan; resolve any findings.
@@ -65,7 +65,7 @@ The connected GitHub tools can read repositories and write files/branches, but d
 
 ## Verification performed
 
-- Workflow YAML syntax parsed successfully with PyYAML BaseLoader.
+- All three workflow YAML files parsed successfully with PyYAML BaseLoader; all Bash run blocks passed `bash -n`, and the embedded deployment-validation Python block passed AST parsing.
 - Gitleaks action v3.0.0 source was checked: it runs Gitleaks with `--redact`; SARIF upload and job summary are disabled in the prepared workflow.
 - Confirmed the page's six relative data references are all inside the deployment allowlist.
 - Confirmed the current CSV headers satisfy the deployment schema checks.
