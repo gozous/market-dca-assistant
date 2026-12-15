@@ -53,6 +53,7 @@ The user approved the split-repository migration on 2026-12-15. No repository vi
 - [ ] User-side GitHub administration: create public staging repository and enable Pages.
 - [ ] Obtain independent QA review and merge preparation PR to current `main` (publishing gate remains disabled).
 - [ ] Run full-history secret scan; resolve any findings.
+- [ ] Investigate Daily Score Update schedule gap and refresh/verify current market data.
 - [ ] Populate and validate staging before changing the existing source repository.
 - [ ] Rename current repository to `market-dca-assistant-source` and make it private.
 - [ ] Rename validated staging repository to `market-dca-assistant`.
@@ -79,6 +80,7 @@ The connected GitHub tools can read repositories and write files/branches, but d
 - The publishing workflow has not been executed: no staging repository, Pages configuration, deployment token, or Actions variable exists yet. The same-repository/public-target guards passed isolated shell tests; the complete GitHub Actions workflow has not been executed and still requires staging runtime confirmation.
 - Full historical Git-object secret scan is NOT RUN. A local `git clone` attempt was blocked because this execution environment cannot resolve `github.com`.
 - Browser-level staging checks, Actions integration tests, and independent QA are NOT RUN.
+- Operations observation (2026-12-15): the latest visible scheduled Daily Score Update run and data commit are dated 2026-12-12; `latest.json` contains S&P 500 data through 2026-12-11. No later scheduled run was found, despite the current weekday 21:30 UTC cron. This freshness/schedule gap must be investigated or manually corrected before staging can pass.
 
 ## Next action
 
