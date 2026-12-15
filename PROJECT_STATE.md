@@ -4,7 +4,7 @@
 **Project repository:** https://github.com/gozous/market-dca-assistant  
 **Current baseline:** `bfa0c2d56548a19b79df487a8e8e14dc46c5030f`  
 **Preparation branch:** `security-migration-prep`  
-**Preparation HEAD:** `0a5b844e57bba27ebfd4e0cde527c79e39847d98`  
+**Preparation HEAD:** pending checkpoint commit  
 **Governance:** operating system 1.8.0 · project instructions 1.1.0  
 **Stage:** Security migration preparation
 
@@ -48,12 +48,13 @@ The user approved the split-repository migration on 2026-12-15. No repository vi
 - [x] Connect successful daily updates to the reusable publishing workflow.
 - [x] Add deployment runbook and migration checkpoint.
 - [x] Parse both workflow YAML files and check the deployment allowlist against the current page's data references.
-- [ ] User-side GitHub administration: rename current repository and make it private.
-- [ ] Create public staging repository and enable Pages.
+- [ ] User-side GitHub administration: create public staging repository and enable Pages.
+- [ ] Populate and validate staging before changing the existing source repository.
+- [ ] Rename current repository to `market-dca-assistant-source` and make it private.
+- [ ] Rename validated staging repository to `market-dca-assistant`.
 - [ ] Create Fine-grained PAT; add source-repository secret and variable.
-- [ ] Merge preparation branch to private source `main`.
-- [ ] Deploy and validate staging site.
-- [ ] Rename staging repository to `market-dca-assistant`; update deployment variable.
+- [ ] Merge preparation branch to private source `main` and run deployment workflow.
+- [ ] Validate final URL and automated data publishing.
 - [ ] Validate final URL, data freshness, all tabs, and deployment automation.
 - [ ] Perform independent QA and final security review.
 
@@ -73,4 +74,4 @@ The connected GitHub tools can read repositories and write files/branches, but d
 
 ## Next action
 
-The repository owner must complete the GitHub administrative steps in `SECURITY_MIGRATION.md`. After the staging repository, Pages source, Fine-grained token, Actions secret, and repository variable exist, merge this branch, run the staging deployment, and complete independent QA before the final repository rename.
+The repository owner must first create the public staging repository and enable Pages. The assistant can then populate and validate staging before the current source is renamed/private. After the staging site passes, the owner completes the final cutover and Actions secret/variable setup; then merge this branch, run the publishing workflow, perform the historical secret scan, and complete independent QA.
