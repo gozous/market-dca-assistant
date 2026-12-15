@@ -41,19 +41,21 @@ The user approved the split-repository migration on 2026-12-15. No repository vi
 - [x] Confirmed PROJECT_INSTRUCTIONS.txt = 1.1.0; matches the active project instruction version.
 - [x] Inspected current repository structure, Pages source files, data dependencies, and daily workflow.
 - [x] Created preparation branch `security-migration-prep`.
-- [x] Added allowlisted Pages publishing workflow.
+- [x] Added allowlisted Pages publishing workflow with an explicit owner-controlled enable gate.
 - [x] Pin existing daily workflow actions to verified full commit SHAs.
 - [x] Add reusable publishing workflow with fixed file allowlist, target-repository validation, JSON/CSV schema checks, and basic credential-pattern scan.
-- [x] Connect successful daily updates to the reusable publishing workflow.
+- [x] Connect successful daily updates to the reusable publishing workflow; publishing remains skipped until `PAGES_DEPLOY_ENABLED=true`.
+- [x] Add manual full-history Gitleaks scan using full-depth checkout, redaction, and no SARIF artifact/job summary.
 - [x] Add deployment runbook and migration checkpoint.
 - [x] Parse both workflow YAML files and check the deployment allowlist against the current page's data references.
 - [ ] User-side GitHub administration: create public staging repository and enable Pages.
+- [ ] Obtain independent QA review and merge preparation PR to current `main` (publishing gate remains disabled).
+- [ ] Run full-history secret scan; resolve any findings.
 - [ ] Populate and validate staging before changing the existing source repository.
 - [ ] Rename current repository to `market-dca-assistant-source` and make it private.
 - [ ] Rename validated staging repository to `market-dca-assistant`.
-- [ ] Create Fine-grained PAT; add source-repository secret and variable.
-- [ ] Merge preparation branch to private source `main` and run deployment workflow.
-- [ ] Validate final URL and automated data publishing.
+- [ ] Create Fine-grained PAT; add source-repository secret and `PAGES_DEPLOY_REPO` / `PAGES_DEPLOY_ENABLED` variables.
+- [ ] Enable automated publishing and validate final URL / daily workflow.
 - [ ] Validate final URL, data freshness, all tabs, and deployment automation.
 - [ ] Perform independent QA and final security review.
 
@@ -64,6 +66,7 @@ The connected GitHub tools can read repositories and write files/branches, but d
 ## Verification performed
 
 - Workflow YAML syntax parsed successfully with PyYAML BaseLoader.
+- Gitleaks action v3.0.0 source was checked: it runs Gitleaks with `--redact`; SARIF upload and job summary are disabled in the prepared workflow.
 - Confirmed the page's six relative data references are all inside the deployment allowlist.
 - Confirmed the current CSV headers satisfy the deployment schema checks.
 - Verified the checkout/setup-python action refs resolve to full commit SHAs.
@@ -73,4 +76,4 @@ The connected GitHub tools can read repositories and write files/branches, but d
 
 ## Next action
 
-The repository owner must first create the public staging repository and enable Pages. The assistant can then populate and validate staging before the current source is renamed/private. After the staging site passes, the owner completes the final cutover and Actions secret/variable setup; then merge this branch, run the publishing workflow, perform the historical secret scan, and complete independent QA.
+The repository owner must first create the public staging repository and enable Pages. The PR needs independent QA before merge. After merge, run the redacted full-history secret scan and have the assistant populate/validate staging. Only then privatize/rename the source, rename staging to the final Pages name, add the narrowly scoped token/variables, enable publishing, and complete final independent QA.
