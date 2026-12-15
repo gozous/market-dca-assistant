@@ -16,7 +16,7 @@ on:
   workflow_call:
     secrets:
       PAGES_DEPLOY_TOKEN:
-        required: true
+        required: false
 
 permissions:
   contents: read
@@ -27,6 +27,7 @@ concurrency:
 
 jobs:
   publish:
+    if: vars.PAGES_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
