@@ -69,6 +69,7 @@ The connected GitHub tools can read repositories and write files/branches, but d
 - Gitleaks action v3.0.0 source was checked: it runs Gitleaks with `--redact`; SARIF upload and job summary are disabled in the prepared workflow.
 - Confirmed the page's six relative data references are all inside the deployment allowlist.
 - Confirmed the current CSV headers satisfy the deployment schema checks.
+- Executed the deployment-validation Python block against a synthetic valid payload (PASS) and a synthetic GitHub-token-like value (correctly rejected).
 - Verified the checkout/setup-python action refs resolve to full commit SHAs.
 - The publishing workflow has not been executed: no staging repository, Pages configuration, deployment token, or Actions variable exists yet.
 - Full historical Git-object secret scan is NOT RUN. A local `git clone` attempt was blocked because this execution environment cannot resolve `github.com`.
