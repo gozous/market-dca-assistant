@@ -80,6 +80,7 @@ jobs:
           exit 1
 
   publish:
+    if: vars.PAGES_DEPLOY_ENABLED == 'true'
     name: Publish validated static site
     needs: update
     uses: ./.github/workflows/publish-pages.yml
