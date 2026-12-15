@@ -61,10 +61,11 @@ The user approved the split-repository migration on 2026-12-15. No repository vi
 - [ ] Enable automated publishing and validate final URL / daily workflow.
 - [ ] Validate final URL, data freshness, all tabs, and deployment automation.
 - [ ] Perform independent QA and final security review.
+- [ ] Record manual independent QA approval outside GitHub's required-review controls: GitHub Free personal accounts do not support protected branches/rulesets on private repositories; current `main` is unprotected. Upgrade to Pro only if enforceable private-branch review gates are required.
 
 ## Blockers / external actions
 
-The connected GitHub tools can read repositories and write files/branches, but do not expose repository creation, repository visibility/rename, GitHub Pages settings, Actions secrets, or Actions variables. Those administrative steps must be completed by the repository owner in GitHub Settings. Do not claim these settings have been changed until verified.
+The connected GitHub tools can read repositories and write files/branches, but do not expose repository creation, repository visibility/rename, GitHub Pages settings, Actions secrets, or Actions variables. Those administrative steps must be completed by the repository owner in GitHub Settings. Do not claim these settings have been changed until verified. GitHub Free personal accounts also do not support protected branches/rulesets on private repositories; independent QA cannot be enforced as a required review after privatization.
 
 ## Verification performed
 
