@@ -54,6 +54,21 @@ jobs:
               ;;
           esac
 
+          # Never allow a deployment to overwrite the private source repository.
+          if [[ "$PAGES_DEPLOY_REPO" == "$GITHUB_REPOSITORY" ]]; then
+            echo "::error::Deployment target must be different from the source repository."
+            exit 1
+          fi
+
+          # GitHub Free Pages targets must be public. A private or missing target fails closed.
+          visibility="$(curl --fail --silent --show-error --max-time 15 \
+            "https://api.github.com/repos/$PAGES_DEPLOY_REPO" | \
+            python3 -c 'import json,sys; print(json.load(sys.stdin).get("visibility", ""))')"
+          if [[ "$visibility" != "public" ]]; then
+            echo "::error::Deployment target must be a public GitHub repository."
+            exit 1
+          fi
+
       - name: Checkout public Pages repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
