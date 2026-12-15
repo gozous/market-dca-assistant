@@ -4,7 +4,6 @@
 **Project repository:** https://github.com/gozous/market-dca-assistant  
 **Current baseline:** `bfa0c2d56548a19b79df487a8e8e14dc46c5030f`  
 **Preparation branch:** `security-migration-prep`  
-**Preparation HEAD:** pending checkpoint commit  
 **Governance:** operating system 1.8.0 · project instructions 1.1.0  
 **Stage:** Security migration preparation
 
