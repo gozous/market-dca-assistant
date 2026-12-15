@@ -107,6 +107,7 @@ The staging site must pass:
 - all page tabs and data-dependent sections render
 - all six JSON/CSV requests return successfully
 - current data timestamp and market date are plausible
+- verify the existing Daily Score Update schedule is actually firing: as of 2026-12-15, the latest visible scheduled run and data commit are dated 2026-12-12, with S&P 500 data through 2026-12-11; no later scheduled run was found even though the current cron is weekdays at 21:30 UTC. Investigate this gap or manually run and validate the update before final cutover.
 - the staging repository contains only `index.html`, `.nojekyll`, and the six approved data files
 - no source code, workflows, tests, API, backtest, legacy data, or credentials are present
 
