@@ -84,8 +84,9 @@ After the independent review passes, mark the PR ready and merge it into the cur
 After the PR is merged, open **Actions → Full Git History Secret Scan → Run workflow**.
 
 The workflow:
-- checks out full history (`fetch-depth: 0`)
-- uses Gitleaks pinned to a full action commit SHA and Gitleaks version 8.30.1
+- checks out all branch/tag history (`fetch-depth: 0`)
+- uses Gitleaks Action v3.0.0 pinned to its verified full commit SHA and Gitleaks version 8.30.1
+- on `workflow_dispatch`, Gitleaks' default Git scan uses `git log --full-history --all`, covering reachable history across fetched refs
 - invokes Gitleaks with secret redaction
 - disables SARIF artifact upload and job summary to avoid publishing a report containing sensitive findings
 
@@ -170,14 +171,16 @@ The daily-update workflow calls the reusable Pages publishing workflow after a s
 - The FRED API key remains only in private-source Actions secrets.
 - The deployment token has write access to one public repository only.
 - The publishing workflow copies a fixed allowlist, not the entire `docs/data` folder.
+- Before checkout/push, the workflow rejects a target equal to `GITHUB_REPOSITORY` and verifies through GitHub's public repository API that the target is public. This prevents a misconfigured deployment from overwriting the source repository.
 - The workflow parses JSON and checks required CSV columns before publishing.
-- The workflow scans deployment files for common token/private-key/FRED-key patterns. This is a useful guard, not a replacement for the full Git-history scan.
+- The workflow scans deployment files for common token/private-key/FRED-key patterns. This is a useful guard, not a replacement for the full Git-history scan. It also rejects the source repository as a deployment target and fails unless the target is public.
 - The current static page uses Google Fonts from `fonts.googleapis.com`; visitors' browsers make a third-party request to Google. Consider removing or self-hosting the fonts if minimizing third-party requests is a requirement.
 - `api/main.py` currently allows all CORS origins. It is not deployed by GitHub Pages and must not be exposed as a live API without a separate authentication/CORS/rate-limit review.
 - GitHub Free has limited branch protection and deployment-environment controls for private repositories. Keep the workflow minimal and token scope narrow.
 - A public Pages site necessarily exposes its HTML, CSS, JavaScript, and the allowlisted data files.
 - A repository privacy change does not revoke copies, screenshots, or forks made while the source repository was public. No forks were visible in the initial repository metadata check; that is not proof that no external copies exist.
-- No API-key value was found in the current files inspected. Full historical Git-object secret scanning remains outstanding until the workflow completes successfully.
+- The six public data files and `index.html` were checked for common GitHub/AWS/OpenAI token, private-key, FRED-key assignment, and email patterns; no matches were found. This limited pattern check is not a substitute for the full historical scan.
+- Full historical Git-object secret scanning remains outstanding until the workflow completes successfully.
 - The GitHub integration available in this session does not support repository creation/rename/visibility, Pages configuration, Actions secret management, or Actions variable management. Those owner actions cannot be performed or verified by the assistant in this session.
 
 ## 5. Rollback
