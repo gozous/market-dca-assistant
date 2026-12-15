@@ -81,13 +81,14 @@ After the independent review passes, mark the PR ready and merge it into the cur
 
 ### C. Scan the complete Git history for secrets
 
-After the PR is merged, open **Actions → Full Git History Secret Scan → Run workflow** for the initial scan. The same workflow then repeats a full-history scan every Monday at 04:17 UTC.
+After the PR is merged, open **Actions → Repository Secret Scan → Run workflow** for the initial full-history scan. The workflow also scans each pushed branch's new commit range and repeats a full-history scan every Monday at 04:17 UTC.
 
 The workflow:
-- supports manual execution and a weekly schedule (Monday 04:17 UTC)
+- scans the newly pushed commit range on every branch push
+- supports manual full-history execution and a weekly full-history schedule (Monday 04:17 UTC)
 - checks out all branch/tag history (`fetch-depth: 0`)
 - uses Gitleaks Action v3.0.0 pinned to its verified full commit SHA and Gitleaks version 8.30.1
-- on `workflow_dispatch`, Gitleaks' default Git scan uses `git log --full-history --all`, covering reachable history across fetched refs
+- on `workflow_dispatch` and `schedule`, Gitleaks' default Git scan uses `git log --full-history --all`, covering reachable history across fetched refs; push events use the action's commit-range scan
 - invokes Gitleaks with secret redaction
 - disables SARIF artifact upload and job summary to avoid publishing a report containing sensitive findings
 
