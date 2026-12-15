@@ -45,7 +45,7 @@ The user approved the split-repository migration on 2026-12-15. No repository vi
 - [x] Pin existing daily workflow actions to verified full commit SHAs.
 - [x] Add reusable publishing workflow with fixed file allowlist, target-repository validation, JSON/CSV schema checks, and basic credential-pattern scan.
 - [x] Connect successful daily updates to the reusable publishing workflow; publishing remains skipped until `PAGES_DEPLOY_ENABLED=true`.
-- [x] Add manual and weekly scheduled full-history Gitleaks scans using full-depth checkout, redaction, and no SARIF artifact/job summary.
+- [x] Add push-triggered incremental and manual/weekly full-history Gitleaks scans using full-depth checkout, redaction, and no SARIF artifact/job summary.
 - [x] Add deployment runbook and migration checkpoint.
 - [x] Correct `DEPLOY.md` so GitHub Free's public-Pages requirement and public data boundary are explicit.
 - [x] Add fail-closed deployment guards: reject target equal to source repository and verify the target is public before checkout/push.
@@ -69,7 +69,7 @@ The connected GitHub tools can read repositories and write files/branches, but d
 ## Verification performed
 
 - All three workflow YAML files parsed successfully with PyYAML BaseLoader; the history-scan workflow was re-parsed after adding its weekly schedule. All Bash run blocks passed `bash -n`, and the embedded deployment-validation Python block passed AST parsing. The new target-safety shell block passed `bash -n`; behavior tests passed for same-source rejection, private-target rejection, public-target acceptance (mocked GitHub API response), unapproved-target rejection, and missing-token rejection.
-- Gitleaks Action v3.0.0 tag resolves to the pinned verified commit; action source confirms `--redact`, and SARIF artifact upload, job summary, and PR comments are disabled. A weekly Monday 04:17 UTC full-history scan is configured after merge.
+- Gitleaks Action v3.0.0 tag resolves to the pinned verified commit; action source confirms `--redact`, and SARIF artifact upload, job summary, and PR comments are disabled. Every branch push triggers an incremental scan; a full-history scan is configured for manual dispatch and every Monday at 04:17 UTC.
 - Gitleaks v8.30.1 source confirms the default `detect` Git scan uses `git log --full-history --all`; with `fetch-depth: 0`, the workflow scans reachable history across fetched branches/tags.
 - Checkout and setup-python pinned commits both declare Node 24 runtime, avoiding the retired Node 20 runtime.
 - Confirmed the page's six relative data references are all inside the deployment allowlist.
