@@ -128,7 +128,7 @@ jobs:
           html = (root / "index.html").read_text(encoding="utf-8")
           if "./data/latest.json" not in html:
               raise SystemExit("index.html does not reference the expected latest.json path")
-          referenced_data = set(re.findall(r"""['"]\\./data/([^'"]+)['"]""", html))
+          referenced_data = set(re.findall(r"""['"]\./data/([^'"]+)['"]""", html))
           allowed_data = {Path(name).name for name in required if name.startswith("data/")}
           unexpected_data = referenced_data - allowed_data
           if unexpected_data:
