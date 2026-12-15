@@ -4,6 +4,7 @@
 **Project repository:** https://github.com/gozous/market-dca-assistant  
 **Current baseline:** `bfa0c2d56548a19b79df487a8e8e14dc46c5030f`  
 **Preparation branch:** `security-migration-prep`  
+**Preparation HEAD:** `0a5b844e57bba27ebfd4e0cde527c79e39847d98`  
 **Governance:** operating system 1.8.0 · project instructions 1.1.0  
 **Stage:** Security migration preparation
 
@@ -42,8 +43,11 @@ The user approved the split-repository migration on 2026-12-15. No repository vi
 - [x] Inspected current repository structure, Pages source files, data dependencies, and daily workflow.
 - [x] Created preparation branch `security-migration-prep`.
 - [x] Added allowlisted Pages publishing workflow.
-- [ ] Pin existing daily workflow actions and add reusable publish job.
-- [ ] Add deployment runbook and finish this checkpoint.
+- [x] Pin existing daily workflow actions to verified full commit SHAs.
+- [x] Add reusable publishing workflow with fixed file allowlist, target-repository validation, JSON/CSV schema checks, and basic credential-pattern scan.
+- [x] Connect successful daily updates to the reusable publishing workflow.
+- [x] Add deployment runbook and migration checkpoint.
+- [x] Parse both workflow YAML files and check the deployment allowlist against the current page's data references.
 - [ ] User-side GitHub administration: rename current repository and make it private.
 - [ ] Create public staging repository and enable Pages.
 - [ ] Create Fine-grained PAT; add source-repository secret and variable.
@@ -57,6 +61,16 @@ The user approved the split-repository migration on 2026-12-15. No repository vi
 
 The connected GitHub tools can read repositories and write files/branches, but do not expose repository creation, repository visibility/rename, GitHub Pages settings, Actions secrets, or Actions variables. Those administrative steps must be completed by the repository owner in GitHub Settings. Do not claim these settings have been changed until verified.
 
+## Verification performed
+
+- Workflow YAML syntax parsed successfully with PyYAML BaseLoader.
+- Confirmed the page's six relative data references are all inside the deployment allowlist.
+- Confirmed the current CSV headers satisfy the deployment schema checks.
+- Verified the checkout/setup-python action refs resolve to full commit SHAs.
+- The publishing workflow has not been executed: no staging repository, Pages configuration, deployment token, or Actions variable exists yet.
+- Full historical Git-object secret scan is NOT RUN. A local `git clone` attempt was blocked because this execution environment cannot resolve `github.com`.
+- Browser-level staging checks, Actions integration tests, and independent QA are NOT RUN.
+
 ## Next action
 
-Complete the workflow and migration runbook on this branch. Then provide the exact owner-side settings sequence required to unblock the staging deployment.
+The repository owner must complete the GitHub administrative steps in `SECURITY_MIGRATION.md`. After the staging repository, Pages source, Fine-grained token, Actions secret, and repository variable exist, merge this branch, run the staging deployment, and complete independent QA before the final repository rename.
