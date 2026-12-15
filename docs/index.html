@@ -1142,7 +1142,7 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-12-14.3';
+const APP_VERSION = '2026-12-15.1';
 function fmtKst(iso){
   const t = new Date(iso); if (isNaN(t)) return '—';
   const p = new Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}).formatToParts(t)
@@ -1191,10 +1191,10 @@ function localCompute(inputs){
   const fgLabelKr = fgBand(fg);
   const risks=[];
   const gone = new Set(inputs.__missing || []);   // 조회 실패 항목(표시용 자리값이 들어 있으므로 판정에서 뺀다)
-  if(!gone.has('cape_percentile') && cape>=90) risks.push('CAPE 역사 고평가권');
+  if(!gone.has('cape_percentile') && cape>=TH.PCT2) risks.push('CAPE 역사 고평가권');
   if(Number.isFinite(inputs.vix) && judgeVix(inputs.vix).level === 's2') risks.push('VIX 과열');
-  if(!gone.has('fear_greed') && fg>=80) risks.push('Extreme Greed 국면');
-  if(!gone.has('credit_spread_percentile') && spread>=90) risks.push('신용 스프레드 역사적 확대');
+  if(!gone.has('fear_greed') && Number.isFinite(fg) && fgBand(fg) === '극단적 탐욕') risks.push('Extreme Greed 국면');
+  if(!gone.has('credit_spread_percentile') && spread>=TH.PCT2) risks.push('신용 스프레드 역사적 확대');
   const f1 = v => Number(v).toFixed(1);
   // ---- 항목별 보조 설명(점수식은 그대로, 설명 문구만 상세화) ----
   const ddState = dd<=0 ? '최고가 부근이에요' : dd<5 ? '고점 부근이라 아직 할인된 구간은 아니에요' : dd<10 ? '조정(correction)이라 부르는 10%에는 못 미쳐요'

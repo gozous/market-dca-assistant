@@ -452,3 +452,35 @@ def test_fear_greed_difference_uses_the_numbers_shown_on_screen(page):
     d = copy.deepcopy(BASE); d["input_details"]["fear_greed"]["value"] = 24.4; d["input_details"]["fear_greed"]["week_ago"] = 33.6
     mean = _rows(page, d)["rows"]["fg"]["mean"]
     assert "일주일 전(34)보다 10 내려" in mean                                   # 24와 34로 보이는데 '9 내려'라고 쓰면 어긋난다
+
+
+# ===================== 맨 위 경고(점수 입력)와 ① 행이 같은 기준을 쓴다 =====================
+def _banner_risks(page, **over):
+    d = copy.deepcopy(BASE); d["inputs"].update(over)
+    return page.evaluate("d => localCompute(Object.assign({}, d.inputs, {__missing: []})).risk_warnings || []", d)
+
+
+@pytest.mark.parametrize("v", [69.9, 89.9, 90, 97])
+def test_banner_cape_matches_valuation_row(page, v):
+    d = copy.deepcopy(BASE); d["reduction_signals"]["R1"]["value"] = v
+    row_high = _rows(page, d)["rows"]["val"]["level"] == "s2"
+    assert ("CAPE 역사 고평가권" in _banner_risks(page, cape_percentile=v)) == row_high
+
+
+@pytest.mark.parametrize("v", [69.9, 89.9, 90, 97])
+def test_banner_credit_matches_credit_row(page, v):
+    d = copy.deepcopy(BASE); d["reduction_signals"]["R3"]["value"] = v; d["inputs"]["hy_3y_percentile"] = 10
+    row_high = _rows(page, d)["rows"]["credit"]["level"] == "s2"
+    assert ("신용 스프레드 역사적 확대" in _banner_risks(page, credit_spread_percentile=v)) == row_high
+
+
+@pytest.mark.parametrize("v", [60, 79.9, 80, 80.1, 90])
+def test_banner_extreme_greed_matches_fear_greed_band(page, v):
+    name = page.evaluate("v => fgBand(v)", v)
+    assert ("Extreme Greed 국면" in _banner_risks(page, fear_greed=v)) == (name == "극단적 탐욕")
+
+
+def test_banner_has_no_hardcoded_percentile_numbers():
+    import re
+    seg = HTML[HTML.index("risks.push('CAPE"): HTML.index("risks.push('신용 스프레드")]
+    assert not re.search(r"(cape|spread|fg)\s*>=\s*\d", seg)
