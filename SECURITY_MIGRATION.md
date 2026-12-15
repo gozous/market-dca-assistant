@@ -173,6 +173,7 @@ The daily-update workflow calls the reusable Pages publishing workflow after a s
 - The publishing workflow copies a fixed allowlist, not the entire `docs/data` folder.
 - Before checkout/push, the workflow rejects a target equal to `GITHUB_REPOSITORY` and verifies through GitHub's public repository API that the target is public. This prevents a misconfigured deployment from overwriting the source repository.
 - The workflow parses JSON and checks required CSV columns before publishing.
+- The target-safety shell guard passed syntax validation and isolated behavior tests: same-source, private-target, unapproved-target, and missing-token cases are rejected; a public staging target is accepted with a mocked public GitHub API response. Full Actions execution remains pending.
 - The workflow scans deployment files for common token/private-key/FRED-key patterns. This is a useful guard, not a replacement for the full Git-history scan. It also rejects the source repository as a deployment target and fails unless the target is public.
 - The current static page uses Google Fonts from `fonts.googleapis.com`; visitors' browsers make a third-party request to Google. Consider removing or self-hosting the fonts if minimizing third-party requests is a requirement.
 - `api/main.py` currently allows all CORS origins. It is not deployed by GitHub Pages and must not be exposed as a live API without a separate authentication/CORS/rate-limit review.
