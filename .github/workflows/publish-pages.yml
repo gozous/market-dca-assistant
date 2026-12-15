@@ -37,6 +37,22 @@ jobs:
           path: source
           persist-credentials: false
 
+      - name: Validate deployment configuration
+        shell: bash
+        env:
+          PAGES_DEPLOY_REPO: ${{ vars.PAGES_DEPLOY_REPO }}
+          PAGES_DEPLOY_TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$PAGES_DEPLOY_TOKEN"
+          case "$PAGES_DEPLOY_REPO" in
+            gozous/market-dca-assistant-pages-staging|gozous/market-dca-assistant) ;;
+            *)
+              echo "::error::PAGES_DEPLOY_REPO is empty or not an approved deployment target."
+              exit 1
+              ;;
+          esac
+
       - name: Checkout public Pages repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -94,9 +110,29 @@ jobs:
           for path in (root / "data").glob("*.json"):
               json.loads(path.read_text(encoding="utf-8"))
 
+          latest = json.loads((root / "data/latest.json").read_text(encoding="utf-8"))
+          if not latest.get("generated_at_utc") or not latest.get("price_snapshot"):
+              raise SystemExit("latest.json is missing its generation timestamp or price snapshot")
+
+          import csv
+          csv_requirements = {
+              "history_oos.csv": {"sp500_date", "total_score"},
+              "history_oos_runs.csv": {"sp500_date", "status"},
+          }
+          for filename, expected_columns in csv_requirements.items():
+              with (root / "data" / filename).open(encoding="utf-8-sig", newline="") as handle:
+                  reader = csv.DictReader(handle)
+                  if not expected_columns.issubset(set(reader.fieldnames or [])):
+                      raise SystemExit(f"{filename} is missing required columns: {sorted(expected_columns)}")
+
           html = (root / "index.html").read_text(encoding="utf-8")
           if "./data/latest.json" not in html:
               raise SystemExit("index.html does not reference the expected latest.json path")
+          referenced_data = set(re.findall(r"""['"]\\./data/([^'"]+)['"]""", html))
+          allowed_data = {Path(name).name for name in required if name.startswith("data/")}
+          unexpected_data = referenced_data - allowed_data
+          if unexpected_data:
+              raise SystemExit(f"index.html references files outside the deployment allowlist: {sorted(unexpected_data)}")
 
           secret_patterns = [
               re.compile(r"(?i)(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
