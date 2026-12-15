@@ -47,6 +47,8 @@ The user approved the split-repository migration on 2026-12-15. No repository vi
 - [x] Connect successful daily updates to the reusable publishing workflow; publishing remains skipped until `PAGES_DEPLOY_ENABLED=true`.
 - [x] Add manual full-history Gitleaks scan using full-depth checkout, redaction, and no SARIF artifact/job summary.
 - [x] Add deployment runbook and migration checkpoint.
+- [x] Correct `DEPLOY.md` so GitHub Free's public-Pages requirement and public data boundary are explicit.
+- [x] Add fail-closed deployment guards: reject target equal to source repository and verify the target is public before checkout/push.
 - [x] Parse all three workflow YAML files, Bash run blocks, embedded Python, and check the deployment allowlist against the current page's data references.
 - [ ] User-side GitHub administration: create public staging repository and enable Pages.
 - [ ] Obtain independent QA review and merge preparation PR to current `main` (publishing gate remains disabled).
@@ -65,13 +67,16 @@ The connected GitHub tools can read repositories and write files/branches, but d
 
 ## Verification performed
 
-- All three workflow YAML files parsed successfully with PyYAML BaseLoader; all Bash run blocks passed `bash -n`, and the embedded deployment-validation Python block passed AST parsing.
-- Gitleaks action v3.0.0 source was checked: it runs Gitleaks with `--redact`; SARIF upload and job summary are disabled in the prepared workflow.
+- All three workflow YAML files parsed successfully with PyYAML BaseLoader; all Bash run blocks passed `bash -n`, and the embedded deployment-validation Python block passed AST parsing. The new target-safety shell checks were added after that validation and still require syntax revalidation.
+- Gitleaks Action v3.0.0 tag resolves to the pinned verified commit; action source confirms `--redact`, and SARIF artifact upload, job summary, and PR comments are disabled.
+- Gitleaks v8.30.1 source confirms the default `detect` Git scan uses `git log --full-history --all`; with `fetch-depth: 0`, the workflow scans reachable history across fetched branches/tags.
+- Checkout and setup-python pinned commits both declare Node 24 runtime, avoiding the retired Node 20 runtime.
 - Confirmed the page's six relative data references are all inside the deployment allowlist.
 - Confirmed the current CSV headers satisfy the deployment schema checks.
 - Executed the deployment-validation Python block against a synthetic valid payload (PASS) and a synthetic GitHub-token-like value (correctly rejected).
+- Checked the six deployment data files and `index.html` for common GitHub/AWS/OpenAI token, private-key, FRED-key assignment, and email patterns; no matches. This is a limited pattern check, not a complete secret scan.
 - Verified the checkout/setup-python action refs resolve to full commit SHAs.
-- The publishing workflow has not been executed: no staging repository, Pages configuration, deployment token, or Actions variable exists yet.
+- The publishing workflow has not been executed: no staging repository, Pages configuration, deployment token, or Actions variable exists yet. Its new same-repository/public-target guards have only been statically reviewed and require runtime confirmation.
 - Full historical Git-object secret scan is NOT RUN. A local `git clone` attempt was blocked because this execution environment cannot resolve `github.com`.
 - Browser-level staging checks, Actions integration tests, and independent QA are NOT RUN.
 
