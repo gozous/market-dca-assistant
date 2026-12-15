@@ -75,7 +75,7 @@ The connected GitHub tools can read repositories and write files/branches, but d
 - Confirmed the page's six relative data references are all inside the deployment allowlist.
 - Confirmed the current CSV headers satisfy the deployment schema checks.
 - Executed the deployment-validation Python block against a synthetic valid payload (PASS) and a synthetic GitHub-token-like value (correctly rejected).
-- Checked the six deployment data files and `index.html` for common GitHub/AWS/OpenAI token, private-key, FRED-key assignment, and email patterns; no matches. This is a limited pattern check, not a complete secret scan.
+- Checked the six deployment data files and `index.html` for common GitHub/AWS/OpenAI token, private-key, FRED-key assignment, and email patterns; no matches. Also searched the current default branch for common GitHub/AWS/Stripe/OpenAI/Slack/Google key prefixes, PEM private-key marker, and generic API key/secret/password assignments; no matches. These are limited current-tree checks, not a complete secret scan.
 - Verified the checkout/setup-python action refs resolve to full commit SHAs.
 - The publishing workflow has not been executed: no staging repository, Pages configuration, deployment token, or Actions variable exists yet. The same-repository/public-target guards passed isolated shell tests; the complete GitHub Actions workflow has not been executed and still requires staging runtime confirmation.
 - Full historical Git-object secret scan is NOT RUN. A local `git clone` attempt was blocked because this execution environment cannot resolve `github.com`.
