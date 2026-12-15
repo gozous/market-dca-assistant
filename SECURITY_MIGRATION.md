@@ -63,9 +63,43 @@ In the new repository, open **Settings → Pages**:
 The staging URL will be:
 `https://gozous.github.io/market-dca-assistant-pages-staging/`
 
-Then tell the assistant the repository has been created. The assistant will copy only the seven allowlisted site files from the current source and validate the staging URL. Do not privatize or rename the current repository yet.
+Do not rename or privatize the current source repository yet.
 
-### B. Validate staging before cutover
+### B. Review and merge the preparation PR
+
+The draft PR is:
+`https://github.com/gozous/market-dca-assistant/pull/1`
+
+Before merging, obtain the required independent QA review of the workflow changes. This is a security-sensitive deployment change; the implementation author's self-review is not an independent QA approval.
+
+The PR adds a gate:
+- `PAGES_DEPLOY_ENABLED` is unset/false by default.
+- Until the owner explicitly sets it to `true`, publishing jobs are skipped.
+- No deployment token is required while the gate is disabled.
+
+After the independent review passes, mark the PR ready and merge it into the current repository's `main`. The existing site remains on its current Pages source.
+
+### C. Scan the complete Git history for secrets
+
+After the PR is merged, open **Actions → Full Git History Secret Scan → Run workflow**.
+
+The workflow:
+- checks out full history (`fetch-depth: 0`)
+- uses Gitleaks pinned to a full action commit SHA and Gitleaks version 8.30.1
+- invokes Gitleaks with secret redaction
+- disables SARIF artifact upload and job summary to avoid publishing a report containing sensitive findings
+
+If findings exist:
+- identify the credential owner and whether it is still active
+- revoke/rotate any active key immediately
+- update the replacement only in the private source repository's Actions secrets
+- assess whether the exposed value must be removed from Git history; rotation is mandatory for active credentials because making the repository private does not undo prior exposure
+
+Do not treat a failed, skipped, or incomplete scan as a clean result.
+
+### D. Populate and validate staging before cutover
+
+After the staging repository exists and the preparation PR is merged, tell the assistant. The assistant will copy only the allowlisted files from the current source repository to staging if the GitHub integration has access to the new repository. If that access is unavailable, the owner will need to grant the integration access or use a manual upload.
 
 The staging site must pass:
 - all page tabs and data-dependent sections render
@@ -74,11 +108,11 @@ The staging site must pass:
 - the staging repository contains only `index.html`, `.nojekyll`, and the six approved data files
 - no source code, workflows, tests, API, backtest, legacy data, or credentials are present
 
-If staging fails, leave the existing source repository and existing website unchanged.
+If staging fails, leave the existing source repository and website unchanged.
 
-### C. Rename and privatize the current source repository
+### E. Rename and privatize the current source repository
 
-Only after staging passes, in `https://github.com/gozous/market-dca-assistant/settings`:
+Only after the secret scan is complete and staging passes, in `https://github.com/gozous/market-dca-assistant/settings`:
 
 1. Open **General**.
 2. Under **Repository name**, rename `market-dca-assistant` to `market-dca-assistant-source`.
@@ -87,7 +121,7 @@ Only after staging passes, in `https://github.com/gozous/market-dca-assistant/se
 
 This preserves the source repository's commits and branches. Do not delete it or recreate it from a ZIP. GitHub Free automatically unpublishes Pages from a repository when it becomes private.
 
-### D. Rename the validated staging repository to the final Pages name
+### F. Rename the validated staging repository to the final Pages name
 
 1. Rename `market-dca-assistant-pages-staging` to `market-dca-assistant`.
 2. Confirm Settings → Pages still points to `main` / `/(root)`.
@@ -95,7 +129,7 @@ This preserves the source repository's commits and branches. Do not delete it or
 
 This ordering means the replacement site is already built and tested before the old Pages source is made private. Some propagation delay after repository rename or Pages publication is still possible.
 
-### E. Create a narrowly scoped deployment token
+### G. Create a narrowly scoped deployment token
 
 Create a Fine-grained personal access token:
 - Resource owner: `gozous`
@@ -107,33 +141,27 @@ Create a Fine-grained personal access token:
 
 The token is used only to push the allowlisted static files to the public Pages repository. Never put it in a file, commit, URL, or chat message.
 
-### F. Add source-repository Actions configuration
+### H. Add source-repository Actions configuration
 
 In the renamed private source repository:
 **Settings → Secrets and variables → Actions**
 
-Add:
-
-Repository secret:
+Add repository secret:
 - Name: `PAGES_DEPLOY_TOKEN`
 - Value: the Fine-grained token created above.
 
-Repository variable:
-- Name: `PAGES_DEPLOY_REPO`
-- Value: `gozous/market-dca-assistant`
+Add repository variables:
+- `PAGES_DEPLOY_REPO = gozous/market-dca-assistant`
+- `PAGES_DEPLOY_ENABLED = true`
 
 Keep the existing `FRED_API_KEY` secret in the private source repository. Do not copy it to the Pages repository.
 
-### G. Merge and enable automated publishing
+### I. Run and verify automated publishing
 
-After A–F are complete:
-
-1. Open the `security-migration-prep` branch or draft PR in the renamed private source repository.
-2. Review and merge it into `main`.
-3. Open **Actions → Publish GitHub Pages → Run workflow**.
-4. Confirm the run succeeds and the final URL loads.
-5. Run **Daily Score Update** manually once, then confirm its publish job succeeds.
-6. Confirm a later push to `docs/index.html` or one of the six allowlisted data files triggers publishing.
+1. Open **Actions → Publish GitHub Pages → Run workflow**.
+2. Confirm the run succeeds and the final URL loads.
+3. Run **Daily Score Update** manually once, then confirm its publish job succeeds.
+4. Confirm a later push to `docs/index.html` or one of the six allowlisted data files triggers publishing.
 
 The daily-update workflow calls the reusable Pages publishing workflow after a successful calculation and history-integrity test. Direct pushes to the relevant page/data files also trigger publishing.
 
@@ -143,13 +171,13 @@ The daily-update workflow calls the reusable Pages publishing workflow after a s
 - The deployment token has write access to one public repository only.
 - The publishing workflow copies a fixed allowlist, not the entire `docs/data` folder.
 - The workflow parses JSON and checks required CSV columns before publishing.
-- The workflow scans deployment files for common token/private-key/FRED-key patterns. This is a useful guard, not a complete secret scanner.
+- The workflow scans deployment files for common token/private-key/FRED-key patterns. This is a useful guard, not a replacement for the full Git-history scan.
 - The current static page uses Google Fonts from `fonts.googleapis.com`; visitors' browsers make a third-party request to Google. Consider removing or self-hosting the fonts if minimizing third-party requests is a requirement.
 - `api/main.py` currently allows all CORS origins. It is not deployed by GitHub Pages and must not be exposed as a live API without a separate authentication/CORS/rate-limit review.
 - GitHub Free has limited branch protection and deployment-environment controls for private repositories. Keep the workflow minimal and token scope narrow.
 - A public Pages site necessarily exposes its HTML, CSS, JavaScript, and the allowlisted data files.
 - A repository privacy change does not revoke copies, screenshots, or forks made while the source repository was public. No forks were visible in the initial repository metadata check; that is not proof that no external copies exist.
-- No API-key value was found in the current files inspected. Full historical Git-object secret scanning remains outstanding and should be run after the source repository is private, before treating the source history as fully audited.
+- No API-key value was found in the current files inspected. Full historical Git-object secret scanning remains outstanding until the workflow completes successfully.
 - The GitHub integration available in this session does not support repository creation/rename/visibility, Pages configuration, Actions secret management, or Actions variable management. Those owner actions cannot be performed or verified by the assistant in this session.
 
 ## 5. Rollback
