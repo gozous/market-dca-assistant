@@ -88,8 +88,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected="$(printf '%s\\n' history_oos.csv history_oos_runs.csv latest.json | sort)"
-          actual="$(find generated-data -mindepth 1 -maxdepth 1 -type f -printf '%f\\n' | sort)"
+          expected="$(printf '%s\n' history_oos.csv history_oos_runs.csv latest.json | sort)"
+          actual="$(find generated-data -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort)"
           [[ "$actual" == "$expected" ]]
           if find generated-data -mindepth 1 -maxdepth 1 ! -type f -print -quit | grep -q .; then
             echo "::error::Artifact contains a non-regular file."
