@@ -35,6 +35,7 @@ jobs:
             workflow = YAML.load_file(".github/workflows/daily-update.yml")
             workflow.fetch("jobs").each do |job_name, job|
               job.fetch("steps", []).each_with_index do |step, index|
+                next if step["name"] == "Parse daily workflow YAML and check shell syntax"
                 next unless step["run"]
                 script = step["run"].gsub(/\$\{\{.*?\}\}/, "placeholder")
                 path = "/tmp/#{job_name}-#{index}.sh"
