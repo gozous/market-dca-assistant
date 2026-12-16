@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: refs/heads/main
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
@@ -63,9 +63,8 @@ jobs:
         with:
           name: daily-data
           path: |
-            docs/data/latest.json
-            docs/data/history_oos.csv
-            docs/data/history_oos_runs.csv
+            docs/data/*.csv
+            docs/data/*.json
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
@@ -96,7 +95,7 @@ jobs:
       - name: Checkout trusted source branch on a clean runner
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: refs/heads/main
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Download only generated data
@@ -109,48 +108,52 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected="$(printf '%s\n' history_oos.csv history_oos_runs.csv latest.json | sort)"
-          actual="$(find generated-data -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort)"
-          if [[ "$actual" != "$expected" ]]; then
-            echo "::error::Artifact contains missing or unexpected files."
-            printf 'Expected:\n%s\nActual:\n%s\n' "$expected" "$actual"
-            exit 1
-          fi
-          if find generated-data -mindepth 1 -maxdepth 1 ! -type f -print -quit | grep -q .; then
-            echo "::error::Artifact contains a non-regular file."
-            exit 1
-          fi
-          for file in history_oos.csv history_oos_runs.csv latest.json; do
-            test -s "generated-data/$file"
-            test ! -L "generated-data/$file"
-            install -m 0644 "generated-data/$file" "docs/data/$file"
+          python3 scripts/validate_data_artifact.py --data-dir generated-data
+          # Replace the full data directory so quarantined/archived files and auxiliary
+          # diagnostics are preserved exactly; only allowlisted inert data files can enter.
+          rm -rf docs/data
+          mkdir -p docs/data
+          for file in generated-data/*; do
+            test -f "$file"
+            install -m 0644 "$file" "docs/data/${file##*/}"
           done
 
           # Revalidate the exact merged snapshot on this clean runner before any write token exists.
           python3 scripts/validate_publication.py --data-dir docs/data
 
-      - name: Commit and push validated data
+      - name: Commit validated data without hooks
+        id: commit
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          BASE_SHA="$(git rev-parse HEAD)"
+          echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
           git config user.name "market-dca-bot"
           git config user.email "actions@users.noreply.github.com"
           git add -A docs/data
           if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "변경 없음 - 커밋하지 않음"
             exit 0
           fi
-          git commit -m "chore: daily score update $(date -u +%Y-%m-%d) (compute=${{ needs.compute.outputs.compute_outcome }})"
-          # Rebase against any concurrent source update. Never force-push.
-          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          if ! git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH_HEADER" pull --rebase origin main; then
-            git rebase --abort || true
-            echo "::error::원격과 충돌해 푸시하지 못했습니다. 강제 푸시하지 않습니다. 저장소를 확인하세요."
+          git -c core.hooksPath=/dev/null commit -m "chore: daily score update $(date -u +%Y-%m-%d) (compute=${{ needs.compute.outputs.compute_outcome }})"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Push only if main is still at the compute snapshot
+        if: steps.commit.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ steps.commit.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          REMOTE_SHA="$(git ls-remote origin refs/heads/main | awk '{print $1}')"
+          if [[ "$REMOTE_SHA" != "$BASE_SHA" ]]; then
+            echo "::error::main changed during computation; refusing to overwrite concurrent data edits. Re-run the workflow on the latest main."
             exit 1
           fi
-          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH_HEADER" push origin "HEAD:main"
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c core.hooksPath=/dev/null -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH_HEADER" push origin "HEAD:main"
 
   publish:
     if: vars.PAGES_DEPLOY_ENABLED == 'true'
