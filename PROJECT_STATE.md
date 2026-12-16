@@ -265,3 +265,17 @@ Codex's review of `fb47e1d...` confirmed three remaining findings: the original 
 - Codex re-review was requested against `57f8c1f...` after these fixes. At this checkpoint, the summary still displayed the completed review of `fb47e1d...`; no review receipt for `57f8c1f...` had appeared. Therefore the three new inline findings remain unresolved pending independent confirmation. The original three P2 threads remain resolved.
 - Separate Codex `security_review` status remains null.
 - No merge, workflow dispatch, publication, repository visibility change, source rename/creation, Actions variable/secret change, or production cutover has occurred.
+
+
+## 2026-12-16 — Post-merge checkpoint (supersedes earlier open-PR notes)
+
+- **PR #3 merged** into `main` using a merge commit: `4809f4d823efd7acd315ad03802b1e741d51d2b0`. The current source `main` includes the P1/P2 remediation.
+- **Independent Code Review PASS:** Codex completed review of code-bearing head `57f8c1f3428a5f6c2e2564e246aafa37f66b187b` with `has_any_findings=false` and `has_unresolved_findings=false`. All six inline findings were marked resolved after fixes. The separate Codex `security_review` field remains null; do not claim a separate security-audit run.
+- **Post-merge checks:** Publication Validation Tests run 49740359231 succeeded; Repository Secret Scan run 49740359320 succeeded.
+- **Publisher gate:** Publish Pages workflow run 49740359431 was skipped by its `PAGES_DEPLOY_ENABLED == 'true'` condition. The actual Actions variable value is not readable through the connected GitHub access; observed behavior is that the gate was not enabled for this run. No publication occurred.
+- **Staging parity:** all seven allowlisted content assets (HTML plus six data assets) remain byte-identical between source `main` and `gozous/market-dca-assistant-pages-staging`. The staging Pages build previously succeeded (run 49725049908). No post-merge publish was needed because content assets were unchanged.
+- **Still unverified:** live browser acceptance of the latest data snapshot; an end-to-end run of the new two-job Daily Score Update workflow. The GitHub connector has no workflow-dispatch write action, so the manual run must be started by the repository owner in Actions → Daily Score Update → Run workflow → branch `main`.
+- **Repository cutover not performed:** source repository `gozous/market-dca-assistant` remains public. The connected GitHub installation cannot create/rename repositories or change visibility. Search of repositories available to the installation did not expose `gozous/market-dca-assistant-source`; that 404/search absence cannot distinguish a private inaccessible repository from a repository not yet created.
+- **Configuration not inspected:** `PAGES_DEPLOY_ENABLED`, `PAGES_DEPLOY_REPO`, and `PAGES_DEPLOY_TOKEN` are not readable through this connector. Do not enable publishing or change target/secret until the owner verifies the staging target and fine-grained token scope.
+- **Residual hardening:** Python dependencies in the read-only compute job can still access `FRED_API_KEY` during computation if a dependency is compromised. They cannot write to the repository. A fully pinned/hash-locked dependency graph remains a separate supply-chain hardening task.
+- **No production cutover:** no source rename/private visibility change, staging repository rename, Pages enablement, token/variable mutation, or production deployment was performed.
