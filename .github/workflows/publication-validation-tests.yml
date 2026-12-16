@@ -13,7 +13,9 @@ on:
     branches: [main]
     paths:
       - "scripts/validate_publication.py"
+      - "scripts/validate_data_artifact.py"
       - "tests/test_publication_validation.py"
+      - "tests/test_data_artifact_validation.py"
       - ".github/workflows/publication-validation-tests.yml"
       - ".github/workflows/daily-update.yml"
 
@@ -58,7 +60,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Upload only the three daily data files
+      - name: Upload the complete allowlisted data directory
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: daily-data-transfer-test
@@ -85,7 +87,7 @@ jobs:
         with:
           name: daily-data-transfer-test
           path: generated-data
-      - name: Verify exact artifact file boundary and contents
+      - name: Verify exact data artifact allowlist and byte identity
         shell: bash
         run: |
           set -euo pipefail
