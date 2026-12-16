@@ -53,6 +53,31 @@ jobs:
           print("Potential findings (rule family and broad category only):", len(findings))
           for (rule, kind), count in sorted(counts.items()):
               print(f"{rule} / {kind}: {count}")
+          import ast, re, subprocess
+          # Verify the exact historical finding against an explicitly synthetic,
+          # deterministic hex-cycle fixture. Do not emit the value, path or commit.
+          proven = 0
+          for f in findings:
+              file, commit = str(f.get("File", "")), str(f.get("Commit", ""))
+              if file != "tests/test_failure_reasons.py" or f.get("RuleID") != "generic-api-key" or not re.fullmatch(r"[0-9a-f]{40}", commit):
+                  continue
+              content = subprocess.check_output(["git", "show", f"{commit}:{file}"], text=True)
+              tree = ast.parse(content)
+              for node in tree.body:
+                  if not isinstance(node, ast.Assign) or not any(isinstance(t, ast.Name) and t.id == "KEY" for t in node.targets):
+                      continue
+                  if not isinstance(node.value, ast.Constant) or not isinstance(node.value.value, str):
+                      continue
+                  v = node.value.value
+                  cycle = "0123456789abcdef" * 4
+                  exact_line = node.lineno <= int(f["StartLine"]) <= node.end_lineno
+                  fixture = len(v) == 32 and v in cycle and v[:16] == v[16:]
+                  tests = all(t in content for t in ("def test_describe_error_never_contains_secret", "monkeypatch", "assert KEY not in"))
+                  if exact_line and fixture and tests:
+                      proven += 1
+                      break
+          print("Findings verified as deterministic test fixtures:", proven)
+          print("Unresolved findings:", len(findings)-proven)
           PY
               echo "::error::Potential secret findings; no matched values or exact locations published."
               exit 2;;
