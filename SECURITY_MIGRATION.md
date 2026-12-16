@@ -67,8 +67,8 @@ Do not rename or privatize the current source repository yet.
 
 ### B. Review and merge the preparation PR
 
-The draft PR is:
-`https://github.com/gozous/market-dca-assistant/pull/1`
+The refreshed draft PR is:
+`https://github.com/gozous/market-dca-assistant/pull/3`
 
 Before merging, obtain the required independent QA review of the workflow changes. This is a security-sensitive deployment change; the implementation author's self-review is not an independent QA approval.
 
@@ -212,3 +212,13 @@ This section supersedes the earlier freshness and staging-data status above wher
 - This proves repository-level asset identity and successful Pages deployment, but not a fresh post-deployment browser/HTTP check. The earlier 7/7 HTTP asset and 4/4 Chrome checks were against the previous staging snapshot. Repeat live HTTPS and browser checks against the refreshed staging URL before cutover.
 - PR #1 has no submitted independent reviews. The preparation branch base is behind source main (PR base SHA `bfa0c2d56548a19b79df487a8e8e14dc46c5030f`; current main `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`). Refresh/rebase it and rerun applicable scans/checks before independent QA.
 - The source repository remains public and unchanged in visibility/name; no final Pages rename, deployment token, Actions secret/variable, or production publishing configuration has been changed.
+
+
+## 7. Refreshed preparation PR and current gate status
+
+- The original draft PR #1 uses an obsolete base commit and is superseded by refreshed draft PR #3: https://github.com/gozous/market-dca-assistant/pull/3.
+- PR #3 is based on current main `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`, is ahead by eight commits with zero commits behind, and contains the same seven intended files.
+- Push-triggered Repository Secret Scan for the final PR #3 head `f3c33640a35a579969d38d1debe45c9872c05da8` completed successfully (run 49725718236).
+- The public staging deployment succeeded and its Git tree is byte-identical to the source allowlist. However, a fresh live HTTPS/browser regression after the 2026-12-16 data refresh could not be performed with the currently available browser/web access; do not mark that gate passed.
+- No independent reviewer has approved PR #3. It remains draft. Do not merge or execute the cutover until independent QA and fresh staging runtime acceptance are obtained.
+- No source repository visibility/name, production Pages configuration, token, secret, variable, or deployment enablement setting has been changed.
