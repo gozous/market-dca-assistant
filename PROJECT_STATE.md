@@ -32,7 +32,7 @@ The user approved the split-repository migration on 2026-12-15. No source-reposi
 - `source_health.json`, legacy history files, Python source, API code, tests, and backtest code are not needed by the static page.
 - Latest checked data snapshot was generated 2026-12-15 15:35 UTC and contains S&P 500 data through 2026-12-14. The 2026-12-15 scheduled run succeeded, but the expected 2026-12-15 market close is not yet represented as of 2026-12-16 KST.
 - Current `api/main.py` is not part of the Pages site; it has permissive CORS and must not be exposed as a live API without a separate security review.
-- No actual API key value was found in the current files inspected. A complete historical Git-object secret scan has not yet been performed.
+- No actual API key value was found in the inspected files or the completed reachable-history scan, subject to scanner coverage limitations. One synthetic test fixture was verified; see run 49708286353.
 
 ## Progress
 
@@ -83,7 +83,7 @@ The connected GitHub tools can read repositories and write files/branches, but d
 - Full reachable Git-history scan was executed in GitHub Actions (256 commits as of verification run 49708286353). One generic API-key match was verified against its historical AST as a deterministic test fixture, not a real credential; no unresolved scanner findings remained. A rescan using only that exact fingerprint exception passed. This is not proof that no secret of any type ever existed; independent QA is still required.
 - Supply-chain follow-up: `scripts/requirements.txt` uses lower-bound-only versions and the daily workflow installs `pytest` without a pin. `FRED_API_KEY` is injected only into the compute step, after package installation, but installed package code can persist into later Python execution. Lock all direct/transitive dependencies (ideally with hashes) and pin test tooling before claiming complete CI supply-chain hardening.
 - Staging HTTPS file integrity and headless Chrome tab smoke tests ran successfully. Full browser regression, cross-repository publishing integration and independent QA are NOT RUN.
-- Operations observation (2026-12-15): the latest visible scheduled Daily Score Update run and data commit are dated 2026-12-12; `latest.json` contains S&P 500 data through 2026-12-11. No later scheduled run was found, despite the current weekday 21:30 UTC cron. This freshness/schedule gap must be investigated or manually corrected before staging can pass.
+- Operations observation (2026-12-16): Daily Score Update is active; latest recorded successful scheduled run 49577739570 started 2026-12-15 15:34 UTC, although main declares 21:30 UTC weekdays. No newer scheduled run is visible. Source `latest.json` still has market date 2026-12-14. Cause of the timestamp discrepancy is unconfirmed; do not infer it from the cron alone. Manual dispatch on main is needed to refresh the data; no dispatch action is exposed in the connected GitHub tools.
 
 ## Next action
 
@@ -104,3 +104,11 @@ The owner has created and activated staging Pages, and the build succeeded. Veri
 - Preparation PR adds a single exact .gitleaksignore fingerprint, matching the verified exception; no rule-wide or path-wide suppression. The first write had a typographical mismatch, corrected immediately in commit `97b2867984b8becdbffa9956f9083b8f67b94568`. Independent QA must inspect the exact exception and ongoing workflow before merge.
 - Original source remains public; no source main or production settings changed by this work. Current source latest market date is 2026-12-14; full freshness gate remains pending. Independent QA: BLOCKED (no separate reviewer available in this execution context; self-review and automated tests are not independent review).
 - Overall checklist: 16/26 (61.5%) completed. Staging acceptance is still partial pending freshness.
+
+## 2026-12-16 — handoff at the remaining external gates
+
+- Rechecked governance 1.8.0 / instructions 1.1.0 (match), source main `698df92da739a7e1710bb899cd7f3d88bfdebd03`, and PR #1 (open, draft, no independent reviews). Updated SECURITY_MIGRATION.md to reflect completed staging and preliminary history scan, and the outstanding freshness gate. No production change.
+- No independent reviewer or workflow-dispatch tool is available in this session. Plugin discovery did not identify an available independent review execution tool; local gh CLI is not installed and github.com DNS lookup returned no address. Do not bypass independent QA or use a credential in chat.
+- Owner action: open https://github.com/gozous/market-dca-assistant/actions/workflows/daily-update.yml, click Run workflow, select main and confirm. Once run finishes, verify the price snapshot and synchronize only changed allowlisted staging files. If it fails, investigate rather than publishing stale data as current.
+- Independent reviewer handoff: in a separate AI execution (e.g. a fresh Codex review task) or to a human reviewer, request read-only review of current PR #1 against main and governance 1.8.0, focusing on credentials, cross-repository write scope, wrong-target protection, allowlist, secret scan exception, failure/rollback behavior, runtime tests, and unresolved risks. Require evidence and PASS/BLOCKED with limitations; no merge or deployment. The developer's automated tests are not independent approval.
+- Overall progress remains 16/26 (61.5%). No additional checklist gate is complete. The original source remains public; no visibility or rename changes yet.
