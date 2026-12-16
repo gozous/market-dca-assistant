@@ -143,6 +143,7 @@ jobs:
           PY
           # Validate the exact copied deployment snapshot, regardless of workflow trigger.
           PYTHONPATH=source python3 source/scripts/validate_publication.py --data-dir site/data
+          PYTHONPATH=source python3 -m unittest discover -s source/tests -p 'test_publication_validation.py' -v
 
       - name: Commit and push public site
         shell: bash
