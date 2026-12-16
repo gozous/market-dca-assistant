@@ -1,0 +1,28 @@
+name: One-time daily refresh request
+on:
+  push:
+    branches: [security-migration-verification]
+    paths: [".github/workflows/one-time-daily-refresh.yml"]
+permissions: {}
+jobs:
+  dispatch:
+    if: github.repository == 'gozous/market-dca-assistant' && github.ref == 'refs/heads/security-migration-verification'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: gozous/market-dca-assistant
+    steps:
+      - name: Request existing daily update on current main
+        shell: bash
+        run: |
+          set -euo pipefail
+          active="$(gh run list --repo "$GH_REPO" --workflow daily-update.yml --branch main --limit 10 --json status --jq '[.[] | select(.status != "completed")] | length')"
+          if [[ "$active" != 0 ]]; then
+            echo "An existing daily run is active; no duplicate dispatched."
+            exit 0
+          fi
+          gh workflow run daily-update.yml --repo "$GH_REPO" --ref main
+          echo "Daily Score Update dispatch accepted."
