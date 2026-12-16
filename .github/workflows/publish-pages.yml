@@ -12,6 +12,7 @@ on:
       - "docs/data/history_oos.csv"
       - "docs/data/history_oos_runs.csv"
       - ".github/workflows/publish-pages.yml"
+      - "scripts/validate_publication.py"
   workflow_dispatch:
   workflow_call:
     secrets:
