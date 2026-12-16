@@ -1,7 +1,7 @@
 # PROJECT_STATE — Market DCA Assistant
 
-**Updated:** 2026-12-16  
-**Status:** Execution policy proposal in review; security migration remains unmerged  
+**Updated:** 2026-12-16
+**Status:** Execution policy proposal in review; security migration remains unmerged
 **Current source main:** `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`
 
 ## Project purpose
