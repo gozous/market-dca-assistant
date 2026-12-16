@@ -163,3 +163,13 @@ The owner has created and activated staging Pages, and the build succeeded. Veri
 - PR #3 remains open, ready-for-review (not draft), mergeable metadata true, but no reviewer requested and no reviews. It remains unmerged. Marking it ready did not merge or publish anything.
 - User authorized use of a separate AI reviewer. Next practical step is to request GitHub Copilot in the PR UI (Reviewers > Copilot > Request) if Copilot is available for this account/repository. If the Copilot reviewer option is absent or request cannot be made, obtain a human/separate AI reviewer through an enabled account. After a review appears, inspect reviewer identity, review commit SHA, comments, and verdict; re-review if head changes.
 - No source visibility, repository name, Pages production configuration, credentials, secrets, variables, or deploy-enable settings were changed.
+
+
+## 2026-12-16 — Codex independent review initiated
+
+- The GitHub PR timeline exposed an existing repository integration, `chatgpt-codex-connector[bot]`, that independently reviews PRs. Its review summary explicitly states the team has configured Codex PR review for this repository and that marking a draft ready triggers review.
+- PR #3 was marked Ready for review (not merged) and Codex Code Review was triggered. The latest summary reports Code Review `running` against exact PR head `05842c1c76c79e1fae9e3640cbc46bae99ec4713`; this includes the latest documentation/checkpoint-only commits. No findings/verdict are available yet.
+- Posted an explicit `@codex security review` request with a threat-focused checklist covering Actions credentials/permissions, dependency supply chain, public allowlist and target validation, private/public separation, historical secrets, workflow/data integrity, deployment token scope, and accidental source publication. At the latest observation the Codex summary still shows `security_review.status=null`; the separate security review is not yet confirmed as started.
+- The latest PR-head Repository Secret Scan (run 49728053011) completed successfully. PR head is `05842c1c76c79e1fae9e3640cbc46bae99ec4713`, base is current main `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`, PR is Ready for review and mergeable metadata is true.
+- A Copilot reviewer request via the GitHub reviewer API did not persist (requested_reviewers remained empty); this is superseded by the working Codex PR review integration. No human review has been obtained.
+- QA remains BLOCKED pending completion and inspection of Codex review, including any findings and re-review after fixes. Do not merge or perform source visibility/rename or production cutover until independent QA passes.
