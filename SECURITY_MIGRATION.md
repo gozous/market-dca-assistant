@@ -222,3 +222,12 @@ This section supersedes the earlier freshness and staging-data status above wher
 - The public staging deployment succeeded and its Git tree is byte-identical to the source allowlist. However, a fresh live HTTPS/browser regression after the 2026-12-16 data refresh could not be performed with the currently available browser/web access; do not mark that gate passed.
 - No independent reviewer has approved PR #3. It remains draft. Do not merge or execute the cutover until independent QA and fresh staging runtime acceptance are obtained.
 - No source repository visibility/name, production Pages configuration, token, secret, variable, or deployment enablement setting has been changed.
+
+
+## 8. 2026-12-16 — credential handling review
+
+- Preliminary author self-review found that the daily workflow originally used the default `actions/checkout` credential persistence while installing third-party Python packages. This would leave the repository write token in local Git configuration during package installation.
+- Mitigation is now included in refreshed PR #3: `persist-credentials: false` on the source checkout; the GitHub token is exposed only in the later commit/push step and supplied to the two Git network commands using a temporary HTTP extraheader.
+- This is a reduction in direct token exposure, not a complete isolation boundary. Python dependencies remain lower-bound-only in `scripts/requirements.txt`, and `pytest` is installed without a version/hash lock. Malicious package code could still tamper with the runner and persist into later steps. Pin and hash-lock the complete dependency graph, and consider moving the write-capable commit to a separate clean job after compute/test.
+- This finding and mitigation were identified by the implementation context; they are not independent QA. The independent reviewer must specifically inspect the token flow and supply-chain exposure.
+- A live staging URL and `latest.json` check was attempted using the available web and container HTTP paths but the host could not be resolved/accessed from this environment. This is not a site-down finding. Fresh browser acceptance remains open.
