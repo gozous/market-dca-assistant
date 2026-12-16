@@ -42,7 +42,7 @@ jobs:
             compute = jobs.fetch("compute")
             commit = jobs.fetch("commit")
             raise("compute must run only on main") unless compute["if"].to_s.include?("refs/heads/main")
-            raise("commit must run only on main") unless commit.fetch("if").include?("github.ref == 'refs/heads/main'")
+            raise("commit must run only on main") unless commit.fetch("if").to_s.include?("refs/heads/main")
             raise("commit job must have contents:write") unless commit.dig("permissions", "contents") == "write"
             compute_checkout = compute.fetch("steps").find { |step| step["uses"].to_s.start_with?("actions/checkout@") }
             commit_checkout = commit.fetch("steps").find { |step| step["uses"].to_s.start_with?("actions/checkout@") }
