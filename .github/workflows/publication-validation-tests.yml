@@ -25,5 +25,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Validate current source data snapshot
+        run: python3 scripts/validate_publication.py --data-dir docs/data
       - name: Run standard-library regression tests
         run: python3 -m unittest discover -s tests -p 'test_publication_validation.py' -v
