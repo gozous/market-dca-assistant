@@ -4,9 +4,9 @@ import argparse, csv, json, math, re
 from datetime import date, datetime
 from pathlib import Path
 
-ISO_DATE = re.compile(r"^\\d{4}-\\d{2}-\\d{2}$")
+ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 HEX_KEY = re.compile(r"^[0-9a-fA-F]{32}$")
-SECRET_TEXT = re.compile(r"""(?i)["']?(?:fred[_-]?api[_-]?key|api[_-]?key)["']?\\s*[:=]\\s*["']?[0-9a-f]{32}""")
+SECRET_TEXT = re.compile(r"""(?i)["']?(?:fred[_-]?api[_-]?key|api[_-]?key)["']?\s*[:=]\s*["']?[0-9a-f]{32}""")
 TOKEN_PATTERNS = (
     re.compile(r"(?i)(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
