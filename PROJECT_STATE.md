@@ -5,7 +5,7 @@
 **Current baseline:** `bfa0c2d56548a19b79df487a8e8e14dc46c5030f`  
 **Preparation branch:** `security-migration-prep`  
 **Governance:** operating system 1.8.0 · project instructions 1.1.0  
-**Stage:** Staging assets copied; Pages activation and independent QA blocked
+**Stage:** Staging Pages active; historical finding classified; freshness and independent QA pending
 
 ## Goal
 
@@ -50,11 +50,11 @@ The user approved the split-repository migration on 2026-12-15. No source-reposi
 - [x] Correct `DEPLOY.md` so GitHub Free's public-Pages requirement and public data boundary are explicit.
 - [x] Add fail-closed deployment guards: reject target equal to source repository and verify the target is public before checkout/push.
 - [x] Parse all three workflow YAML files, Bash run blocks, embedded Python, and check the deployment allowlist against the current page's data references.
-- [ ] User-side GitHub administration: create public staging repository and enable Pages. Repository creation verified; Pages activation not verified (`has_pages=false`).
+- [x] User-side GitHub administration: create public staging repository and enable Pages. Repository creation and Pages build/deploy success verified.
 - [ ] Obtain independent QA review and merge preparation PR to current `main` (publishing gate remains disabled).
-- [ ] Run full-history secret scan; resolve any findings.
+- [x] Run full-history secret scan; resolve any findings (self-review disposition: one deterministic synthetic test fixture; exact fingerprint exception verified with full rescan; independent QA still pending).
 - [ ] Investigate Daily Score Update schedule gap and refresh/verify current market data.
-- [ ] Populate and validate staging before changing the existing source repository. Approved assets copied and all seven source blob SHAs match; live Pages/browser validation remains blocked.
+- [ ] Populate and validate staging before changing the existing source repository. HTTPS asset integrity 7/7 and four-tab headless Chrome smoke tests 4/4 pass; freshness and full acceptance remain pending.
 - [ ] Rename current repository to `market-dca-assistant-source` and make it private.
 - [ ] Rename validated staging repository to `market-dca-assistant`.
 - [ ] Create Fine-grained PAT; add source-repository secret and `PAGES_DEPLOY_REPO` / `PAGES_DEPLOY_ENABLED` variables.
@@ -78,16 +78,16 @@ The connected GitHub tools can read repositories and write files/branches, but d
 - Executed the deployment-validation Python block against a synthetic valid payload (PASS) and a synthetic GitHub-token-like value (correctly rejected).
 - Checked the six deployment data files and `index.html` for common GitHub/AWS/OpenAI token, private-key, FRED-key assignment, and email patterns; no matches. Also searched the current default branch for common GitHub/AWS/Stripe/OpenAI/Slack/Google key prefixes, PEM private-key marker, and generic API key/secret/password assignments; no matches. These are limited current-tree checks, not a complete secret scan.
 - Verified the checkout/setup-python action refs resolve to full commit SHAs.
-- The automated publishing workflow has not been executed: the staging repository now exists, but Pages is not active according to repository metadata; deployment token and Actions configuration remain unverified. The same-repository/public-target guards passed isolated shell tests; the complete GitHub Actions workflow has not been executed and still requires staging runtime confirmation.
+- The automated cross-repository publishing workflow has not been executed. Staging Pages is active and deployed successfully; deployment token and Actions configuration remain unverified. The same-repository/public-target guards passed isolated shell tests; the complete GitHub Actions workflow has not been executed and still requires staging runtime confirmation.
 - All push-triggered Gitleaks runs observed during preparation completed successfully; each log shows a redacted commit-range scan and `No leaks detected`. These cover only newly pushed commits, not prior history.
-- Full historical Git-object secret scan is NOT RUN. A local `git clone` attempt was blocked because this execution environment cannot resolve `github.com`.
+- Full reachable Git-history scan was executed in GitHub Actions (256 commits as of verification run 49708286353). One generic API-key match was verified against its historical AST as a deterministic test fixture, not a real credential; no unresolved scanner findings remained. A rescan using only that exact fingerprint exception passed. This is not proof that no secret of any type ever existed; independent QA is still required.
 - Supply-chain follow-up: `scripts/requirements.txt` uses lower-bound-only versions and the daily workflow installs `pytest` without a pin. `FRED_API_KEY` is injected only into the compute step, after package installation, but installed package code can persist into later Python execution. Lock all direct/transitive dependencies (ideally with hashes) and pin test tooling before claiming complete CI supply-chain hardening.
-- Browser-level staging checks, Actions integration tests, and independent QA are NOT RUN.
+- Staging HTTPS file integrity and headless Chrome tab smoke tests ran successfully. Full browser regression, cross-repository publishing integration and independent QA are NOT RUN.
 - Operations observation (2026-12-15): the latest visible scheduled Daily Score Update run and data commit are dated 2026-12-12; `latest.json` contains S&P 500 data through 2026-12-11. No later scheduled run was found, despite the current weekday 21:30 UTC cron. This freshness/schedule gap must be investigated or manually corrected before staging can pass.
 
 ## Next action
 
-The owner has created the public staging repository. Enable Pages from `main` / `/(root)` and verify its build. Obtain independent QA before merging PR #1. Run the redacted full-history secret scan, verify current market-data freshness, and complete staging browser validation. Only then privatize/rename the source, rename staging to the final Pages name, add narrowly scoped token/variables, enable publishing, and complete final independent QA.
+The owner has created and activated staging Pages, and the build succeeded. Verify current market-data freshness (manual Daily Score Update on current main if the next scheduled update is missing) and obtain independent QA for PR #1, including the exact single-fingerprint exception. Then complete the approved cutover, configure the narrowly scoped token/variables, and validate automated publishing. Do not merge or cut over before the applicable gates.
 
 ## 2026-12-16 staging evidence
 
@@ -96,3 +96,11 @@ The owner has created the public staging repository. Enable Pages from `main` / 
 - Repository API reports `has_pages=false` and no staging Actions runs; public URL and latest.json URL could not be opened by the available web tool. Pages settings endpoint is unavailable, and browser connector lacks its originating browser context. No live functional pass claimed.
 - Source scheduled update run 49577739570 succeeded on 2026-12-15 15:34 UTC. Market date still 2026-12-14; freshness gate remains open. Source PR #1 is draft, with no independent review. Full-history scan remains NOT RUN.
 - Progress on existing checklist: 14/26 (53.8%) completed items; staging copy is partial completion of the existing staging task, not a separate completed gate. Independent QA remains BLOCKED.
+
+## 2026-12-16 — staging and history verification follow-up
+
+- Staging Pages run 49706381813: build, deploy and report jobs succeeded at staging commit `491dd4fc64be7b7e5a4486b61c3ca22dd3f42bd6`.
+- Read-only verification branch `security-migration-verification` runs 49706670891, 49706768440 and 49708087981: staging passed; raw full-history scanner reported one potential finding. Historical source AST and deterministic repeated hex-cycle fixture were checked without disclosing matched values in logs. Run 49708286353 at `9a59584a1a25ff189183a498ecc746a8c7d89564`: 256 reachable commits; one verified test fixture, zero unresolved findings, exact fingerprint match and full rescan PASS with that one exception. Staging HTTPS 7/7 and basic Chrome tab checks 4/4 PASS. No actual credential was identified by this scanner. The raw finding remains documented; no blanket exclusion or history rewrite was performed.
+- Preparation PR adds a single exact .gitleaksignore fingerprint, matching the verified exception; no rule-wide or path-wide suppression. The first write had a typographical mismatch, corrected immediately in commit `97b2867984b8becdbffa9956f9083b8f67b94568`. Independent QA must inspect the exact exception and ongoing workflow before merge.
+- Original source remains public; no source main or production settings changed by this work. Current source latest market date is 2026-12-14; full freshness gate remains pending. Independent QA: BLOCKED (no separate reviewer available in this execution context; self-review and automated tests are not independent review).
+- Overall checklist: 16/26 (61.5%) completed. Staging acceptance is still partial pending freshness.
