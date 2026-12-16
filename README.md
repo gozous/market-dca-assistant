@@ -147,3 +147,8 @@ python3 -m backtest.cli --csv my_history.csv --base-amount 1000000 --out results
   백테스트를 시작할 때 이 컬럼을 그대로 현금흐름 목록으로 써서 추가하면 됩니다 —
   엔진 구조를 다시 뜯어고칠 필요가 없습니다.
 
+
+
+## 프로젝트 운영 규칙
+
+AI 에이전트의 저장소 작업 권한, 대체 실행 경로, Daily Score Update 절차, 검증 및 독립 QA 기준은 [AI_EXECUTION_POLICY.md](AI_EXECUTION_POLICY.md)를 따릅니다. 현재 작업 상태와 재개 기준은 [PROJECT_STATE.md](PROJECT_STATE.md)에 기록합니다.
