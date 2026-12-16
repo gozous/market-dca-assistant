@@ -131,3 +131,15 @@ The owner has created and activated staging Pages, and the build succeeded. Veri
 - PR #1 still has zero submitted reviews and remains Draft. Its base SHA is `bfa0c2d56548a19b79df487a8e8e14dc46c5030f`, while current main is `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`; refresh/rebase the preparation branch against current main before final independent QA. No source visibility, rename, Pages production, token, secret, or variable settings have changed.
 - Independent QA remains BLOCKED. The available GitHub integration has no separate reviewer execution context; self-review cannot satisfy this gate. Do not merge or cut over without an independent human or separate AI reviewer.
 - Updated checklist: 17/26 (65.4%) complete. Freshness refresh and staging data synchronization are complete; staging final browser acceptance remains partial.
+
+## 2026-12-16 — refreshed preparation branch and PR
+
+- Current main baseline: `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`. Created `security-migration-prep-refresh-20261216` directly from this baseline and reapplied the seven-file preparation change set. This avoids carrying the stale base history from PR #1.
+- Opened refreshed draft PR #3: https://github.com/gozous/market-dca-assistant/pull/3. Compare result: ahead by 8 commits, behind by 0, seven intended files changed. PR #3 is mergeable according to GitHub metadata but remains Draft.
+- Repository Secret Scan for the final PR #3 head `f3c33640a35a579969d38d1debe45c9872c05da8` completed successfully (run 49725718236). This is an incremental push scan; the previously documented full-history scan remains the full-history evidence.
+- PR #1 is stale-base and superseded by PR #3; no merge occurred.
+- Current main daily data refresh and staging sync remain as documented above. The refreshed staging deployment succeeded and all seven content assets match the source allowlist by Git blob SHA.
+- Fresh live HTTPS/browser regression against the refreshed staging site remains NOT RUN because the available web/browser interfaces cannot navigate or fetch that Pages host. Previous 7/7 HTTP and 4/4 Chrome smoke tests apply only to the prior snapshot.
+- Independent QA remains BLOCKED: no separate reviewer execution context or human review is available here. Self-review and automated scans are not independent approval.
+- No source repository visibility/name, Pages production settings, deployment token, secret, variable, or publish-enable flag has been changed.
+- Next gate: obtain independent QA of PR #3 and a fresh external browser/HTTP acceptance of staging. Only after both pass may the draft be marked ready and merged, followed by owner-controlled repository rename/visibility and token configuration.
