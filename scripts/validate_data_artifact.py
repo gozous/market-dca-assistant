@@ -21,10 +21,10 @@ EXACT_FILES = {
     "history_legacy_pre-v3.csv",
 }
 ARCHIVE_PATTERNS = (
-    re.compile(r"^history_oos_old_\d{14}\.csv$"),
-    re.compile(r"^history_oos_runs_old_\d{14}\.csv$"),
-    re.compile(r"^history_oos_v\d+[-a-z0-9-]*\.csv$"),
-    re.compile(r"^history_oos_runs_v\d+[-a-z0-9-]*\.csv$"),
+    re.compile(r"^history_oos_old_\d{14}(?:_\d+)?\.csv$"),
+    re.compile(r"^history_oos_runs_old_\d{14}(?:_\d+)?\.csv$"),
+    re.compile(r"^history_oos_v\d+[-A-Za-z0-9_-]*\.csv$"),
+    re.compile(r"^history_oos_runs_v\d+[-A-Za-z0-9_-]*\.csv$"),
 )
 REQUIRED_FILES = {
     "latest.json",
