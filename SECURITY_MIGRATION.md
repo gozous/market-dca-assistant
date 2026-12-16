@@ -303,3 +303,23 @@ The prior checkpoint described `gozous/market-dca-assistant-source` as nonexiste
 - Codex separate `security_review` remains null.
 - Staging build/artifact checks remain as above; live browser acceptance is still unverified.
 - No merge, workflow dispatch, source repository rename/creation, visibility change, deployment variable/secret change, or production cutover was performed.
+
+
+## 2026-12-16 — P1 write-token isolation and FRED key-format correction
+
+- Codex Code Review identified a P1: dependency-installed code could persist a Git pre-commit hook in the shared runner workspace and execute it during a later commit step with `GH_TOKEN` inherited. The finding is valid; the old single-job design was unsafe even with checkout credential persistence disabled.
+- Implemented a two-job trust boundary in `.github/workflows/daily-update.yml`:
+  - `compute`: `contents: read` only; all Python dependencies, pytest, data collection and integrity tests run here. The job is restricted to `refs/heads/main`.
+  - Only three inert files (`latest.json`, `history_oos.csv`, `history_oos_runs.csv`) cross via pinned upload-artifact v7.0.2.
+  - `commit`: a separate fresh hosted runner, restricted to `main`, downloads only those three files, rejects unexpected/non-regular/symlink entries, overlays them onto a fresh trusted checkout, and runs the full publication/data/secret validator before any write token is exposed. `GH_TOKEN` exists only in the final Git commit/push step. No Git metadata, scripts, hooks, or compute workspace cross the job boundary.
+  - Publishing requires both compute and commit jobs to succeed; failed computations can still commit their failure-run record, but cannot publish.
+- Added pinned download-artifact v8.0.2 and a cross-runner artifact-transfer regression test. The first test attempt exposed a shell newline escaping error in the test's file-list comparison; this was corrected. Latest artifact upload/download test passes.
+- FRED's official API v1 documentation specifies a 32-character lowercase alphanumeric key, not merely hexadecimal. The validator now detects the full 32-character alphanumeric format in JSON properties and quoted text/HTML assignments. Regression fixtures construct a non-hex sample at runtime to avoid Gitleaks false positives. Official reference: https://fred.stlouisfed.org/docs/api/api_key.html
+- Latest code-bearing head `fb47e1d12b43ee2b338c00ad1e5c8b4d577c03c4`:
+  - Publication Validation Tests run 49737819829: **success** (source data validation, YAML parsing, Bash syntax checks, standard-library regression tests, cross-runner artifact transfer).
+  - Repository Secret Scan run 49737810661: **success**.
+- Codex independent re-review of the P1 remediation was requested against exact code head `fb47e1d...`; at checkpoint it remained **running**. The P1 inline thread remains unresolved until the reviewer confirms the token-theft path is closed. The three original P2 threads remain resolved.
+- Separate Codex `security_review` status remains null; only Code Review is confirmed as an independent review channel.
+- Residual supply-chain limitation: dependencies in the read-only compute job can still access `FRED_API_KEY` during the computation step and could theoretically exfiltrate that read-only FRED credential if compromised. This job cannot write to the repository. A fully pinned/hash-locked dependency graph remains a hardening follow-up; it does not replace the fresh-runner token isolation.
+- Staging Pages remains byte-identical to the seven source allowlisted content assets, and its Pages build succeeded. Live browser acceptance after the latest data refresh is still unverified.
+- PR #3 remains open and unmerged. No workflow dispatch, public deployment, repository rename/creation, visibility change, Actions variable/secret change, or production cutover was performed.
