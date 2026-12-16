@@ -19,6 +19,7 @@ permissions:
 
 jobs:
   compute:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -27,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ${{ github.ref }}
+          ref: refs/heads/main
           persist-credentials: false
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
@@ -84,7 +85,7 @@ jobs:
   commit:
     # Run even when computation/test fails so its failure record can be committed.
     # This job uses a fresh runner; no third-party Python package or compute-job workspace is present.
-    if: ${{ always() && needs.compute.result != 'cancelled' }}
+    if: ${{ always() && needs.compute.result != 'cancelled' && github.ref == 'refs/heads/main' }}
     needs: compute
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -144,12 +145,12 @@ jobs:
           git commit -m "chore: daily score update $(date -u +%Y-%m-%d) (compute=${{ needs.compute.outputs.compute_outcome }})"
           # Rebase against any concurrent source update. Never force-push.
           AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          if ! git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH_HEADER" pull --rebase origin "${{ github.ref_name }}"; then
+          if ! git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH_HEADER" pull --rebase origin main; then
             git rebase --abort || true
             echo "::error::원격과 충돌해 푸시하지 못했습니다. 강제 푸시하지 않습니다. 저장소를 확인하세요."
             exit 1
           fi
-          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH_HEADER" push origin "HEAD:${{ github.ref_name }}"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH_HEADER" push origin "HEAD:main"
 
   publish:
     if: vars.PAGES_DEPLOY_ENABLED == 'true'
