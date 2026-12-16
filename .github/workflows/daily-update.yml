@@ -108,11 +108,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected="$(printf '%s\\n' history_oos.csv history_oos_runs.csv latest.json | sort)"
-          actual="$(find generated-data -mindepth 1 -maxdepth 1 -type f -printf '%f\\n' | sort)"
+          expected="$(printf '%s\n' history_oos.csv history_oos_runs.csv latest.json | sort)"
+          actual="$(find generated-data -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort)"
           if [[ "$actual" != "$expected" ]]; then
             echo "::error::Artifact contains missing or unexpected files."
-            printf 'Expected:\\n%s\\nActual:\\n%s\\n' "$expected" "$actual"
+            printf 'Expected:\n%s\nActual:\n%s\n' "$expected" "$actual"
             exit 1
           fi
           if find generated-data -mindepth 1 -maxdepth 1 ! -type f -print -quit | grep -q .; then
