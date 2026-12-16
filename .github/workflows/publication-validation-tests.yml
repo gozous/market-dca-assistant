@@ -1,0 +1,29 @@
+name: Publication Validation Tests
+
+on:
+  pull_request:
+    paths:
+      - "scripts/validate_publication.py"
+      - "tests/test_publication_validation.py"
+      - ".github/workflows/publication-validation-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/validate_publication.py"
+      - "tests/test_publication_validation.py"
+      - ".github/workflows/publication-validation-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  publication-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Run standard-library regression tests
+        run: python3 -m unittest discover -s tests -p 'test_publication_validation.py' -v
