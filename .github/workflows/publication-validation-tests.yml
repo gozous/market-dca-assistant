@@ -78,7 +78,9 @@ jobs:
             end
           '
       - name: Run standard-library regression tests
-        run: python3 -m unittest discover -s tests -p 'test_*validation.py' -v
+        run: |
+          python3 -m unittest discover -s tests -p 'test_publication_validation.py' -v
+          python3 -m unittest discover -s tests -p 'test_data_artifact_validation.py' -v
 
   artifact-upload:
     runs-on: ubuntu-latest
