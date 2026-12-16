@@ -81,7 +81,7 @@ After the independent review passes, mark the PR ready and merge it into the cur
 
 ### C. Scan the complete Git history for secrets
 
-After the PR is merged, open **Actions → Repository Secret Scan → Run workflow** for the initial full-history scan. The workflow also scans each pushed branch's new commit range and repeats a full-history scan every Monday at 04:17 UTC.
+A preliminary full-history scan was already completed on the dedicated verification branch (run 49708286353, 256 reachable commits). One deterministic test fixture was verified by exact fingerprint and historical source, and the rescan with only that exception passed. After independent review and PR merge, open **Actions → Repository Secret Scan → Run workflow** to verify the operational scan on the final source baseline. The workflow also scans each pushed branch's new commit range and repeats a full-history scan every Monday at 04:17 UTC.
 
 The workflow:
 - scans the newly pushed commit range on every branch push
@@ -102,13 +102,13 @@ Do not treat a failed, skipped, or incomplete scan as a clean result.
 
 ### D. Populate and validate staging before cutover
 
-After the staging repository exists and the preparation PR is merged, tell the assistant. The assistant will copy only the allowlisted files from the current source repository to staging if the GitHub integration has access to the new repository. If that access is unavailable, the owner will need to grant the integration access or use a manual upload.
+The approved static assets have already been copied from the public source snapshot to the staging repository. Staging Pages build/deployment, HTTP integrity of all seven content assets, and four browser tab smoke tests passed. Before final cutover, refresh the source data, synchronize any changed allowlisted assets to staging, and repeat the required checks.
 
 The staging site must pass:
 - all page tabs and data-dependent sections render
 - all six JSON/CSV requests return successfully
 - current data timestamp and market date are plausible
-- verify the existing Daily Score Update schedule is actually firing: as of 2026-12-15, the latest visible scheduled run and data commit are dated 2026-12-12, with S&P 500 data through 2026-12-11; no later scheduled run was found even though the current cron is weekdays at 21:30 UTC. Investigate this gap or manually run and validate the update before final cutover.
+- verify the existing Daily Score Update schedule is firing: the latest observed successful scheduled run was 2026-12-15 15:34 UTC, with S&P 500 data through 2026-12-14. Its timestamp does not match the declared 21:30 UTC cron; the reason is unconfirmed. As of 2026-12-16 KST the 2026-12-15 market close is not represented. Trigger Daily Score Update on main through the GitHub Actions UI and confirm fresh data before final cutover.
 - the staging repository contains only `index.html`, `.nojekyll`, and the six approved data files
 - no source code, workflows, tests, API, backtest, legacy data, or credentials are present
 
@@ -185,7 +185,7 @@ The daily-update workflow calls the reusable Pages publishing workflow after a s
 - A public Pages site necessarily exposes its HTML, CSS, JavaScript, and the allowlisted data files.
 - A repository privacy change does not revoke copies, screenshots, or forks made while the source repository was public. No forks were visible in the initial repository metadata check; that is not proof that no external copies exist.
 - The six public data files and `index.html` were checked for common GitHub/AWS/OpenAI token, private-key, FRED-key assignment, and email patterns; no matches were found. This limited pattern check is not a substitute for the full historical scan.
-- Full historical Git-object secret scanning remains outstanding until the workflow completes successfully.
+- Preliminary reachable-history scan and exact-fingerprint rescan succeeded as described above; independent QA and operational scan on the final source baseline remain outstanding.
 - The GitHub integration available in this session does not support repository creation/rename/visibility, Pages configuration, Actions secret management, or Actions variable management. Those owner actions cannot be performed or verified by the assistant in this session.
 
 ## 5. Rollback
