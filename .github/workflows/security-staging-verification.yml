@@ -29,15 +29,33 @@ jobs:
           test "$(git rev-parse --is-shallow-repository)" = false
           git rev-list --all --count
           gitleaks version
-          log="$(mktemp)"
-          trap 'rm -f "$log"' EXIT
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
           set +e
-          gitleaks git --redact=100 --exit-code=2 --log-level=error --log-opts="--full-history --all" . >"$log" 2>&1
+          gitleaks git --redact=100 --exit-code=2 --log-level=error --log-opts="--full-history --all" --report-format=json --report-path="$tmp/report.json" . >"$tmp/scan.log" 2>&1
           status=$?
           set -e
           case "$status" in
             0) echo "Full reachable Git history: no leaks detected";;
-            2) echo "::error::Potential secret findings. Review securely; no finding details are published."; exit 2;;
+            2)
+              python3 - "$tmp/report.json" <<'PY'
+          import collections, json, sys
+          findings = json.load(open(sys.argv[1]))
+          # Aggregate only, without paths, commits, lines, fingerprints, or any matched content.
+          counts = collections.Counter()
+          for f in findings:
+              name = str(f.get("File", "")).lower()
+              kind = "test-related" if name.startswith("tests/") or "/tests/" in name or name.rsplit("/",1)[-1].startswith("test_") else "other"
+              rule = str(f.get("RuleID", "unknown"))
+              if not rule.replace("-", "").replace("_", "").isalnum() or len(rule) > 80:
+                  rule = "unknown"
+              counts[(rule, kind)] += 1
+          print("Potential findings (rule family and broad category only):", len(findings))
+          for (rule, kind), count in sorted(counts.items()):
+              print(f"{rule} / {kind}: {count}")
+          PY
+              echo "::error::Potential secret findings; no matched values or exact locations published."
+              exit 2;;
             *) echo "::error::Scanner failed; no clean result."; exit 1;;
           esac
   staging:
