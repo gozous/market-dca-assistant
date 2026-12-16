@@ -231,3 +231,12 @@ This section supersedes the earlier freshness and staging-data status above wher
 - This is a reduction in direct token exposure, not a complete isolation boundary. Python dependencies remain lower-bound-only in `scripts/requirements.txt`, and `pytest` is installed without a version/hash lock. Malicious package code could still tamper with the runner and persist into later steps. Pin and hash-lock the complete dependency graph, and consider moving the write-capable commit to a separate clean job after compute/test.
 - This finding and mitigation were identified by the implementation context; they are not independent QA. The independent reviewer must specifically inspect the token flow and supply-chain exposure.
 - A live staging URL and `latest.json` check was attempted using the available web and container HTTP paths but the host could not be resolved/accessed from this environment. This is not a site-down finding. Fresh browser acceptance remains open.
+
+
+## 9. External AI review request attempt (2026-12-16)
+
+- Official GitHub documentation supports requesting Copilot code review on a pull request through reviewer account `copilot-pull-request-reviewer[bot]`.
+- PR #3 was moved from Draft to Ready for review, then the GitHub integration's reviewer-request action was called with that exact bot account. The normalized PR response and a subsequent direct read of `/pulls/3/requested_reviewers` both returned empty reviewer lists. No Copilot review or comments appeared. Treat the request as not accepted/queued.
+- The available browser connector can only list/read open tabs; it cannot navigate to GitHub or click the Reviewers UI. No separate agent-execution tool is available in this environment.
+- PR #3 is open and ready-for-review, but remains unreviewed and unmerged. The Independent QA gate remains BLOCKED. Do not infer that moving a PR to Ready for review means it passed QA.
+- Next action requires a user with access to the GitHub PR UI to select Reviewers > Copilot > Request, if that option is available. Otherwise a human or separately enabled AI reviewer must be assigned. Verify the resulting reviewer identity and review commit SHA before relying on its findings.
