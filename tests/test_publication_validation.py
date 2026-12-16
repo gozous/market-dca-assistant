@@ -42,6 +42,23 @@ class PublicationValidationTests(unittest.TestCase):
         row=self.row.copy(); row["total_score"]="not-a-number"
         write_csv(self.data/"history_oos.csv",self.headers,[row])
         with self.assertRaisesRegex(ValueError,"nonnumeric total_score"): validate_snapshot(self.data)
+    def test_reduction_signal_history_validation(self):
+        path = self.data / "history_reduction_signals.csv"
+        path.write_text(
+            "market_date,rules_version,R1_on,R1_cape_pct,R2_on,R2_close,R2_sma200,R2_drawdown_pct,R3_on,R3_credit_pct\n"
+            "2026-12-14,v1,1,80,0,100,90,10,1,75\n",
+            encoding="utf-8",
+        )
+        validate_snapshot(self.data)
+
+    def test_duplicate_reduction_signal_market_day_rejected(self):
+        path = self.data / "history_reduction_signals.csv"
+        header = "market_date,rules_version,R1_on,R1_cape_pct,R2_on,R2_close,R2_sma200,R2_drawdown_pct,R3_on,R3_credit_pct\n"
+        row = "2026-12-14,v1,1,80,0,100,90,10,1,75\n"
+        path.write_text(header + row + row, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "duplicate market_date"):
+            validate_snapshot(self.data)
+
     def test_quoted_json_api_key(self):
         (self.data/"latest.json").write_text(json.dumps({"generated_at_utc":"2026-12-15T22:00:00+00:00","price_snapshot":{"sp500_date":"2026-12-14"},"FRED_API_KEY":fake_fred_key()}))
         with self.assertRaisesRegex(ValueError,"possible API key"): validate_snapshot(self.data)
