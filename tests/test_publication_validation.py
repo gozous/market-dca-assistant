@@ -41,10 +41,10 @@ class PublicationValidationTests(unittest.TestCase):
         (self.data/"latest.json").write_text(json.dumps({"generated_at_utc":"2026-12-15T22:00:00+00:00","price_snapshot":{"sp500_date":"2026-12-14"},"FRED_API_KEY":("0123456789abcdef" * 2)}))
         with self.assertRaisesRegex(ValueError,"possible API key"): validate_snapshot(self.data)
     def test_api_key_in_public_html_rejected(self):
-        (self.data.parent/"index.html").write_text('"FRED_API_KEY": ("0123456789abcdef" * 2)')
+        (self.data.parent/"index.html").write_text('"FRED_API_KEY": "' + ("0123456789abcdef" * 2) + '"')
         with self.assertRaisesRegex(ValueError,"possible API key assignment"): validate_snapshot(self.data)
     def test_quoted_text_api_key(self):
-        (self.data/"extra.txt").write_text('"api_key": ("0123456789abcdef" * 2)')
+        (self.data/"extra.txt").write_text('"api_key": "' + ("0123456789abcdef" * 2) + '"')
         with self.assertRaisesRegex(ValueError,"possible API key assignment"): validate_snapshot(self.data)
 
 if __name__ == "__main__": unittest.main()
