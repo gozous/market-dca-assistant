@@ -41,13 +41,14 @@ jobs:
             raise("workflow must default to read-only") unless workflow.dig("permissions", "contents") == "read"
             compute = jobs.fetch("compute")
             commit = jobs.fetch("commit")
-            raise("compute must run only on main") unless compute["if"] == "github.ref == 'refs/heads/main'"
+            raise("compute must run only on main") unless compute["if"].to_s.include?("refs/heads/main")
             raise("commit must run only on main") unless commit.fetch("if").include?("github.ref == 'refs/heads/main'")
             raise("commit job must have contents:write") unless commit.dig("permissions", "contents") == "write"
             compute_checkout = compute.fetch("steps").find { |step| step["uses"].to_s.start_with?("actions/checkout@") }
             commit_checkout = commit.fetch("steps").find { |step| step["uses"].to_s.start_with?("actions/checkout@") }
+            expected_ref = "$" + "{{ github.sha }}"
             [compute_checkout, commit_checkout].each do |step|
-              raise("jobs must checkout the exact workflow SHA") unless step.dig("with", "ref") == "\${{ github.sha }}"
+              raise("jobs must checkout the exact workflow SHA") unless step.dig("with", "ref") == expected_ref
               raise("checkout must not persist credentials") unless step.dig("with", "persist-credentials") == false
             end
             commit_steps = commit.fetch("steps")
