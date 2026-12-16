@@ -199,3 +199,16 @@ If the final site fails after cutover:
 - Keep the private source repository.
 - Correct the Pages repository or revert the last deployment commit.
 - Do not make the source repository public again merely to restore Pages.
+
+
+## 6. 2026-12-16 — refreshed staging follow-up
+
+This section supersedes the earlier freshness and staging-data status above where they conflict.
+
+- Daily Score Update manual run 49718855749 on current source main succeeded. The compute and history-integrity checks passed, and the updated data was committed to source main. The snapshot was generated at 2026-12-16 04:31:18 UTC; both S&P 500 and Nasdaq-100 market dates are 2026-12-15; `score_status=complete`; `missing_items=[]`.
+- Only the three changed files in the approved public allowlist were synchronized to staging: `data/history_oos.csv`, `data/history_oos_runs.csv`, and `data/latest.json`. The other three approved data files were already identical.
+- Staging Pages deployment run 49725049908 succeeded across build, report-build-status, and deploy jobs. The staging Git tree confirms all seven content assets (index.html and six approved data files) match the corresponding source Git blob SHAs; `.nojekyll` is present and no additional files are present.
+- Staging latest.json reports the same 2026-12-15 market dates and complete status as source.
+- This proves repository-level asset identity and successful Pages deployment, but not a fresh post-deployment browser/HTTP check. The earlier 7/7 HTTP asset and 4/4 Chrome checks were against the previous staging snapshot. Repeat live HTTPS and browser checks against the refreshed staging URL before cutover.
+- PR #1 has no submitted independent reviews. The preparation branch base is behind source main (PR base SHA `bfa0c2d56548a19b79df487a8e8e14dc46c5030f`; current main `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`). Refresh/rebase it and rerun applicable scans/checks before independent QA.
+- The source repository remains public and unchanged in visibility/name; no final Pages rename, deployment token, Actions secret/variable, or production publishing configuration has been changed.
