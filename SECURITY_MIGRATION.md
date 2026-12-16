@@ -249,3 +249,17 @@ This section supersedes the earlier freshness and staging-data status above wher
 - A separate `@codex security review` request was posted with an explicit threat checklist. The latest summary still reported `security_review.status=null`; do not claim that the security-specific review has started or passed until the summary changes and results are inspected.
 - Latest PR-head Repository Secret Scan run 49728053011 completed successfully.
 - PR #3 is Ready for review and mergeable metadata is true, but not merged. Independent QA remains BLOCKED until Codex review completes, findings are resolved or dispositioned, and the exact reviewed head is verified. No source visibility or production cutover actions have occurred.
+
+
+## 11. Codex P2 findings and remediation status (2026-12-16)
+
+Codex Code Review of commit `05842c1c76` completed with three P2 findings. Author-side remediations are implemented, but the findings remain open pending independent re-review:
+
+- **Exact publication snapshot integrity:** `scripts/validate_publication.py` now validates the exact copied `site/data` snapshot before every publishing path. Checks include required/nonempty values, valid and ordered dates, duplicate market days, future market dates, finite numeric score/price fields, run history uniqueness/order, JSON validity and latest metadata. It is invoked after allowlisted copy and before public push.
+- **Quoted JSON API-key detection:** recursively inspect parsed JSON property names and values (normalized `api_key` / `FRED_API_KEY`) and scan quoted assignment text. Scan the entire public site root, including HTML. Regression tests cover JSON, text and HTML examples.
+- **Incremental secret scan event retention:** removed concurrency grouping from the Gitleaks workflow to prevent GitHub from replacing earlier pending runs with newer pushes.
+- Added a dependency-free pull-request validation workflow that checks the current source snapshot and executes regression tests. Added validator path to publisher trigger filters.
+- Validation run 49729068500 passed against head `bf363550ef4bef86f0cacdfef7ffa112c65b0fc9`; Gitleaks run 49729062424 also passed. A previous Gitleaks failure was a false positive from a synthetic test key written contiguously in test source; the fixture was changed to construct the value at runtime, and the latest scan passed.
+- Codex Code Review re-review was running against `aa605dc1eaa01a1da216b600ca0048b3ad9f8e82` at last check. The final head adds only a test-fixture construction change; re-review of the exact final head is still required.
+- Codex security-specific review status remains null. The code-review findings are independent evidence, but do not imply a separate security-review run.
+- Do not resolve inline findings, mark QA PASS, merge or cut over until Codex has reviewed the final head and all findings are confirmed addressed. Fresh staging live browser acceptance also remains open.
