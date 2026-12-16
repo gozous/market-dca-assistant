@@ -39,3 +39,10 @@ Personal market DCA decision-support dashboard with daily market-data updates, s
 4. Review security migration PR #1 independently, refresh/rebase it against current main if required, and complete its own security and deployment gates.
 5. Only after those gates, synchronize the approved staging allowlist and verify data freshness, asset integrity and browser behavior.
 6. Obtain explicit Major approval before repository visibility/name, Pages access, credentials, cross-repository publishing or production cutover changes.
+
+## Review handoff
+
+- Product policy PR: [#2](https://github.com/gozous/market-dca-assistant/pull/2), open Draft.
+- Common governance PR: [#5](https://github.com/gozous/ai-development-governance/pull/5), open Draft; proposed governance version 1.9.0.
+- Both PRs passed structural/self-consistency checks. No runtime test suite was run because changes are documentation-only. Independent QA has not been performed; both remain Draft.
+- Existing security migration PR #1 is a separate open Draft and has no recorded independent reviews. It is not included in PR #2.
