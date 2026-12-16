@@ -13,6 +13,7 @@ on:
       - "scripts/validate_publication.py"
       - "tests/test_publication_validation.py"
       - ".github/workflows/publication-validation-tests.yml"
+      - ".github/workflows/daily-update.yml"
 
 permissions:
   contents: read
@@ -35,7 +36,7 @@ jobs:
             workflow.fetch("jobs").each do |job_name, job|
               job.fetch("steps", []).each_with_index do |step, index|
                 next unless step["run"]
-                script = step["run"].gsub(/\\$\\{\\{.*?\\}\\}/, "placeholder")
+                script = step["run"].gsub(/\$\{\{.*?\}\}/, "placeholder")
                 path = "/tmp/#{job_name}-#{index}.sh"
                 File.write(path, script)
                 abort("bash syntax failed: #{path}") unless system("bash", "-n", path)
