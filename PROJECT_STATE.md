@@ -1,11 +1,11 @@
 # PROJECT_STATE — Market DCA Assistant
 
-**Updated:** 2026-12-15  
+**Updated:** 2026-12-16  
 **Project repository:** https://github.com/gozous/market-dca-assistant  
 **Current baseline:** `bfa0c2d56548a19b79df487a8e8e14dc46c5030f`  
 **Preparation branch:** `security-migration-prep`  
 **Governance:** operating system 1.8.0 · project instructions 1.1.0  
-**Stage:** Security migration preparation
+**Stage:** Staging assets copied; Pages activation and independent QA blocked
 
 ## Goal
 
@@ -13,7 +13,7 @@ Protect the full source repository and development history while retaining a pub
 
 `https://gozous.github.io/market-dca-assistant/`
 
-The user approved the split-repository migration on 2026-12-15. No repository visibility, repository rename, Pages configuration, token, secret, or variable has been changed by this work.
+The user approved the split-repository migration on 2026-12-15. No source-repository visibility, rename, Pages configuration, token, secret, or variable has been changed by this work. The user created the staging repository on 2026-12-16; approved static assets have been copied there.
 
 ## Target architecture
 
@@ -30,7 +30,7 @@ The user approved the split-repository migration on 2026-12-15. No repository vi
 - Current workflow writes daily data to `docs/data` and uses `FRED_API_KEY` as an Actions secret.
 - Current page fetches `latest.json`, `sell_rule_validation.json`, `buy_signal_validation.json`, `rule_recalibration.json`, `history_oos.csv`, and `history_oos_runs.csv`.
 - `source_health.json`, legacy history files, Python source, API code, tests, and backtest code are not needed by the static page.
-- Latest checked data snapshot was generated 2026-12-12 and contains S&P 500 data through 2026-12-11.
+- Latest checked data snapshot was generated 2026-12-15 15:35 UTC and contains S&P 500 data through 2026-12-14. The 2026-12-15 scheduled run succeeded, but the expected 2026-12-15 market close is not yet represented as of 2026-12-16 KST.
 - Current `api/main.py` is not part of the Pages site; it has permissive CORS and must not be exposed as a live API without a separate security review.
 - No actual API key value was found in the current files inspected. A complete historical Git-object secret scan has not yet been performed.
 
@@ -50,11 +50,11 @@ The user approved the split-repository migration on 2026-12-15. No repository vi
 - [x] Correct `DEPLOY.md` so GitHub Free's public-Pages requirement and public data boundary are explicit.
 - [x] Add fail-closed deployment guards: reject target equal to source repository and verify the target is public before checkout/push.
 - [x] Parse all three workflow YAML files, Bash run blocks, embedded Python, and check the deployment allowlist against the current page's data references.
-- [ ] User-side GitHub administration: create public staging repository and enable Pages.
+- [ ] User-side GitHub administration: create public staging repository and enable Pages. Repository creation verified; Pages activation not verified (`has_pages=false`).
 - [ ] Obtain independent QA review and merge preparation PR to current `main` (publishing gate remains disabled).
 - [ ] Run full-history secret scan; resolve any findings.
 - [ ] Investigate Daily Score Update schedule gap and refresh/verify current market data.
-- [ ] Populate and validate staging before changing the existing source repository.
+- [ ] Populate and validate staging before changing the existing source repository. Approved assets copied and all seven source blob SHAs match; live Pages/browser validation remains blocked.
 - [ ] Rename current repository to `market-dca-assistant-source` and make it private.
 - [ ] Rename validated staging repository to `market-dca-assistant`.
 - [ ] Create Fine-grained PAT; add source-repository secret and `PAGES_DEPLOY_REPO` / `PAGES_DEPLOY_ENABLED` variables.
@@ -78,7 +78,7 @@ The connected GitHub tools can read repositories and write files/branches, but d
 - Executed the deployment-validation Python block against a synthetic valid payload (PASS) and a synthetic GitHub-token-like value (correctly rejected).
 - Checked the six deployment data files and `index.html` for common GitHub/AWS/OpenAI token, private-key, FRED-key assignment, and email patterns; no matches. Also searched the current default branch for common GitHub/AWS/Stripe/OpenAI/Slack/Google key prefixes, PEM private-key marker, and generic API key/secret/password assignments; no matches. These are limited current-tree checks, not a complete secret scan.
 - Verified the checkout/setup-python action refs resolve to full commit SHAs.
-- The publishing workflow has not been executed: no staging repository, Pages configuration, deployment token, or Actions variable exists yet. The same-repository/public-target guards passed isolated shell tests; the complete GitHub Actions workflow has not been executed and still requires staging runtime confirmation.
+- The automated publishing workflow has not been executed: the staging repository now exists, but Pages is not active according to repository metadata; deployment token and Actions configuration remain unverified. The same-repository/public-target guards passed isolated shell tests; the complete GitHub Actions workflow has not been executed and still requires staging runtime confirmation.
 - All push-triggered Gitleaks runs observed during preparation completed successfully; each log shows a redacted commit-range scan and `No leaks detected`. These cover only newly pushed commits, not prior history.
 - Full historical Git-object secret scan is NOT RUN. A local `git clone` attempt was blocked because this execution environment cannot resolve `github.com`.
 - Supply-chain follow-up: `scripts/requirements.txt` uses lower-bound-only versions and the daily workflow installs `pytest` without a pin. `FRED_API_KEY` is injected only into the compute step, after package installation, but installed package code can persist into later Python execution. Lock all direct/transitive dependencies (ideally with hashes) and pin test tooling before claiming complete CI supply-chain hardening.
@@ -87,4 +87,12 @@ The connected GitHub tools can read repositories and write files/branches, but d
 
 ## Next action
 
-The repository owner must first create the public staging repository and enable Pages. The PR needs independent QA before merge. After merge, run the redacted full-history secret scan and have the assistant populate/validate staging. Only then privatize/rename the source, rename staging to the final Pages name, add the narrowly scoped token/variables, enable publishing, and complete final independent QA.
+The owner has created the public staging repository. Enable Pages from `main` / `/(root)` and verify its build. Obtain independent QA before merging PR #1. Run the redacted full-history secret scan, verify current market-data freshness, and complete staging browser validation. Only then privatize/rename the source, rename staging to the final Pages name, add narrowly scoped token/variables, enable publishing, and complete final independent QA.
+
+## 2026-12-16 staging evidence
+
+- Source snapshot: `698df92da739a7e1710bb899cd7f3d88bfdebd03` (already public). Staging repository: `gozous/market-dca-assistant-pages-staging`, public, default branch main; staging commit `491dd4fc64be7b7e5a4486b61c3ca22dd3f42bd6`.
+- Performed preliminary staging copy before the PR merge and full-history scan, as a reversible independent task using only previously public, approved files; no source repository changes or cutover. All seven copied files are byte-identical to source (matching Git blob SHAs); the eighth file is .nojekyll. The staging tree contains no other files. The original placeholder README was removed. Four JSON files parsed, CSV headers checked, and common secret-pattern screening found no matches in those seven assets. This does not establish absence of historical secrets.
+- Repository API reports `has_pages=false` and no staging Actions runs; public URL and latest.json URL could not be opened by the available web tool. Pages settings endpoint is unavailable, and browser connector lacks its originating browser context. No live functional pass claimed.
+- Source scheduled update run 49577739570 succeeded on 2026-12-15 15:34 UTC. Market date still 2026-12-14; freshness gate remains open. Source PR #1 is draft, with no independent review. Full-history scan remains NOT RUN.
+- Progress on existing checklist: 14/26 (53.8%) completed items; staging copy is partial completion of the existing staging task, not a separate completed gate. Independent QA remains BLOCKED.
