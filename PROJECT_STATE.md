@@ -173,3 +173,20 @@ The owner has created and activated staging Pages, and the build succeeded. Veri
 - The latest PR-head Repository Secret Scan (run 49728053011) completed successfully. PR head is `05842c1c76c79e1fae9e3640cbc46bae99ec4713`, base is current main `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`, PR is Ready for review and mergeable metadata is true.
 - A Copilot reviewer request via the GitHub reviewer API did not persist (requested_reviewers remained empty); this is superseded by the working Codex PR review integration. No human review has been obtained.
 - QA remains BLOCKED pending completion and inspection of Codex review, including any findings and re-review after fixes. Do not merge or perform source visibility/rename or production cutover until independent QA passes.
+
+
+## 2026-12-16 — Codex findings and remediation (independent review, remediation pending re-review)
+
+Codex Code Review completed against commit `05842c1c76` and reported three P2 findings. The findings are recorded as valid until independently re-reviewed; author-side fixes do not close the QA gate.
+
+1. **Publication bypassed full history integrity validation.** Fixed by adding `scripts/validate_publication.py` and invoking it against the exact copied `site/data` snapshot in `publish-pages.yml` before any public push. It checks required fields, valid dates, duplicate/ascending market dates, market date not later than record date, numeric finite score/price fields, run-history ordering/uniqueness, JSON parseability and latest snapshot metadata. The check runs for every publisher entry point (push, manual dispatch, reusable workflow), independent of the daily workflow's prior test.
+2. **Quoted JSON API-key assignments bypassed the old regex.** Fixed with normalized parsed-JSON key/value inspection for `api_key` / `FRED_API_KEY`, plus quoted assignment text detection. Secret scanning now covers the entire public site root including `index.html`, not just the data directory. Added regression tests for quoted JSON, quoted text, HTML, duplicate/future/missing/nonnumeric history data.
+3. **Gitleaks push scans could lose pending events due to concurrency coalescing.** Removed the workflow concurrency group from `security-history-scan.yml` so GitHub cannot replace an earlier pending event with a later push under that group.
+
+- Added `publication-validation-tests.yml`, a dependency-free PR/push test workflow. It validates the current source data snapshot and runs the standard-library regression suite.
+- Added `scripts/validate_publication.py` to the publisher workflow path filter so changes to the validator trigger publication validation.
+- Current source data validation and regression suite passed in run 49729068500 (head `bf363550ef4bef86f0cacdfef7ffa112c65b0fc9`).
+- Latest Gitleaks push scan passed in run 49729062424 (same head). A previous run failed because the test fixture embedded a synthetic 32-hex string; this was not a real credential. The fixture now constructs the synthetic value at runtime, and the subsequent scan passed.
+- Current code review re-review was triggered for the remediation head `aa605dc1eaa01a1da216b600ca0048b3ad9f8e82`; its status was still running at checkpoint. The latest subsequent commit `bf363550ef4bef86f0cacdfef7ffa112c65b0fc9` only changes how a synthetic test key is constructed to avoid a Gitleaks fixture false positive. Re-review against the final head remains required.
+- Codex's separate `security_review` status remains null; only the Code Review is confirmed. Do not claim a separate security-specific Codex review passed.
+- The three original inline findings remain unresolved pending independent confirmation. QA remains BLOCKED. No merge, production publish, source rename, or visibility change has occurred.
