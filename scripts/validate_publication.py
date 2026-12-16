@@ -99,6 +99,45 @@ def validate_runs(path):
         seen.add(row["run_utc"])
         previous = stamp
 
+
+def validate_reduction_signals(path):
+    if not path.exists():
+        return
+    fields, rows = read_csv(path)
+    required = {
+        "market_date", "rules_version", "R1_on", "R1_cape_pct", "R2_on",
+        "R2_close", "R2_sma200", "R2_drawdown_pct", "R3_on", "R3_credit_pct",
+    }
+    missing = sorted(required - set(fields))
+    if missing:
+        raise ValueError(f"{path.name}: missing required columns: {missing}")
+    if not rows:
+        raise ValueError(f"{path.name}: no reduction-signal history rows")
+    dates = []
+    for line, row in enumerate(rows, start=2):
+        if not (row.get("rules_version") or "").strip():
+            raise ValueError(f"{path.name}:{line}: empty rules_version")
+        market_date = row.get("market_date") or ""
+        if not valid_date(market_date):
+            raise ValueError(f"{path.name}:{line}: invalid market_date")
+        dates.append(market_date)
+        for flag in ("R1_on", "R2_on", "R3_on"):
+            if row.get(flag) not in {"0", "1"}:
+                raise ValueError(f"{path.name}:{line}: invalid {flag}")
+        for name in ("R1_cape_pct", "R2_close", "R2_sma200", "R2_drawdown_pct", "R3_credit_pct"):
+            value = (row.get(name) or "").strip()
+            if value:
+                try:
+                    number = float(value)
+                except ValueError:
+                    raise ValueError(f"{path.name}:{line}: nonnumeric {name}") from None
+                if not math.isfinite(number):
+                    raise ValueError(f"{path.name}:{line}: non-finite {name}")
+    if len(set(dates)) != len(dates):
+        raise ValueError(f"{path.name}: duplicate market_date")
+    if dates != sorted(dates):
+        raise ValueError(f"{path.name}: market dates are not ascending")
+
 def check_json_secrets(value, path="$"):
     if isinstance(value, dict):
         for key, child in value.items():
@@ -129,6 +168,7 @@ def validate_snapshot(data_dir):
     root = Path(data_dir)
     validate_official(root / "history_oos.csv")
     validate_runs(root / "history_oos_runs.csv")
+    validate_reduction_signals(root / "history_reduction_signals.csv")
     for path in sorted(root.glob("*.json")):
         payload = json.loads(path.read_text(encoding="utf-8"))
         if path.name == "latest.json" and (not payload.get("generated_at_utc") or not payload.get("price_snapshot")):
