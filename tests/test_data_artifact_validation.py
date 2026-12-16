@@ -25,7 +25,7 @@ class DataArtifactValidationTests(unittest.TestCase):
         self.root.mkdir()
         for name in REQUIRED:
             (self.root / name).write_text("{}", encoding="utf-8")
-        (self.root / "history_oos_old_20261015044347.csv").write_text("archive", encoding="utf-8")
+        (self.root / "history_oos_old_20261015044347_1.csv").write_text("archive", encoding="utf-8")
         (self.root / "history_oos_v5-baa-credit-2026-10-31.csv").write_text("archive", encoding="utf-8")
 
     def tearDown(self):
