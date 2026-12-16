@@ -1,0 +1,2 @@
+# One deterministic, non-secret test fixture. Verified by full-history scan and exact historical AST check; no rule/path-wide exclusions.
+402bb646e5e0216bef7b7a0cadcd2d88faf4327a:tests/test_failure_reasons.py:generic-api-key:13

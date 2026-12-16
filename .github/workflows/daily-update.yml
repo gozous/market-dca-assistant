@@ -12,25 +12,34 @@ concurrency:
   group: market-dca-daily-update
   cancel-in-progress: false
 
+# Dependency execution receives read-only repository access. The only write-capable
+# job runs on a fresh hosted runner and receives its token only for Git operations.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  update:
+  compute:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      compute_outcome: ${{ steps.compute.outcome }}
+      integrity_outcome: ${{ steps.integrity.outcome }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: "3.12"
 
       - name: Install dependencies
         run: pip install -r scripts/requirements.txt
 
-      # 필수 데이터(S&P500 가격) 실패 시 이 스텝은 실패로 끝나지만, 아래 커밋 스텝이 항상 실행되어
-      # 실패 이력(history_oos_runs.csv의 status=failed)을 남긴다. 실패한 실행은 latest.json /
-      # history_oos.csv를 바꾸지 않는다(스크립트 테스트로 보장). 마지막 스텝에서 잡을 빨간불로 끝낸다.
+      # 필수 데이터(S&P500 가격) 실패 시 실패 이력(history_oos_runs.csv)을 남긴다.
+      # 이 job에는 contents:write 권한이 없으며, API 키는 계산 단계에만 전달된다.
       - name: Run daily score computation
         id: compute
         continue-on-error: true
@@ -38,8 +47,7 @@ jobs:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python3 scripts/compute_daily.py
 
-      # 기록 정합성 검사(시장일 중복·정렬·미래일·필수값·형식). 데이터를 고치지 않고 위반만 보고한다.
-      # 커밋은 그대로 진행하고(실패 이력 보존, 되돌리기는 git으로 가능), 위반이 있으면 마지막 스텝에서 잡을 빨간불로 끝낸다.
+      # 기록 정합성 검사. 실패하더라도 실패 이력을 보존하기 위해 artifact 업로드까지 진행한다.
       - name: Check history integrity
         id: integrity
         if: always()
@@ -48,24 +56,18 @@ jobs:
           pip install pytest
           python3 -m pytest tests/test_history_integrity.py -q
 
-      - name: Commit updated data
+      # Transfer only inert data files. Never transfer .git, scripts, hooks, or the runner workspace.
+      - name: Upload generated data for isolated commit
         if: always()
-        run: |
-          git config user.name "market-dca-bot"
-          git config user.email "actions@users.noreply.github.com"
-          git add -A docs/data
-          if git diff --cached --quiet; then
-            echo "변경 없음 - 커밋하지 않음"
-            exit 0
-          fi
-          git commit -m "chore: daily score update $(date -u +%Y-%m-%d) (compute=${{ steps.compute.outcome }})"
-          # 원격에 새 커밋이 있으면 먼저 반영한다. 충돌하면 강제 푸시하지 않고 실패 처리한다(데이터 보호).
-          if ! git pull --rebase origin "${{ github.ref_name }}"; then
-            git rebase --abort || true
-            echo "::error::원격과 충돌해 푸시하지 못했습니다. 강제 푸시하지 않습니다. 저장소를 확인하세요."
-            exit 1
-          fi
-          git push origin "HEAD:${{ github.ref_name }}"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: daily-data
+          path: |
+            docs/data/*.csv
+            docs/data/*.json
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
 
       - name: Fail job if computation failed
         if: steps.compute.outcome == 'failure'
@@ -78,3 +80,85 @@ jobs:
         run: |
           echo "::error::공식 기록 정합성 검사 실패 - 시장일 중복·정렬·미래일·필수값·형식 중 하나가 어긋났습니다. 위 'Check history integrity' 로그를 확인하세요."
           exit 1
+
+  commit:
+    # Run even when computation/test fails so its failure record can be committed.
+    # This job uses a fresh runner; no third-party Python package or compute-job workspace is present.
+    if: ${{ always() && needs.compute.result != 'cancelled' && github.ref == 'refs/heads/main' }}
+    needs: compute
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Checkout trusted source branch on a clean runner
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download only generated data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: daily-data
+          path: generated-data
+
+      - name: Validate artifact boundary and publication data
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/validate_data_artifact.py --data-dir generated-data
+          # Replace the full data directory so quarantined/archived files and auxiliary
+          # diagnostics are preserved exactly; only allowlisted inert data files can enter.
+          rm -rf docs/data
+          mkdir -p docs/data
+          for file in generated-data/*; do
+            test -f "$file"
+            install -m 0644 "$file" "docs/data/${file##*/}"
+          done
+
+          # Revalidate the exact merged snapshot on this clean runner before any write token exists.
+          python3 scripts/validate_publication.py --data-dir docs/data
+
+      - name: Commit validated data without hooks
+        id: commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_SHA="$(git rev-parse HEAD)"
+          echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+          git config user.name "market-dca-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A docs/data
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "변경 없음 - 커밋하지 않음"
+            exit 0
+          fi
+          git -c core.hooksPath=/dev/null commit -m "chore: daily score update $(date -u +%Y-%m-%d) (compute=${{ needs.compute.outputs.compute_outcome }})"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Push only if main is still at the compute snapshot
+        if: steps.commit.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ steps.commit.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          REMOTE_SHA="$(git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH_HEADER" ls-remote origin refs/heads/main | awk '{print $1}')"
+          if [[ "$REMOTE_SHA" != "$BASE_SHA" ]]; then
+            echo "::error::main changed during computation; refusing to overwrite concurrent data edits. Re-run the workflow on the latest main."
+            exit 1
+          fi
+          git -c core.hooksPath=/dev/null -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH_HEADER" push origin "HEAD:main"
+
+  publish:
+    if: vars.PAGES_DEPLOY_ENABLED == 'true'
+    name: Publish validated static site
+    needs: [compute, commit]
+    uses: ./.github/workflows/publish-pages.yml
+    secrets:
+      PAGES_DEPLOY_TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}

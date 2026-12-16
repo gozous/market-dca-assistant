@@ -1,0 +1,126 @@
+name: Publication Validation Tests
+
+on:
+  pull_request:
+    paths:
+      - "scripts/validate_publication.py"
+      - "scripts/validate_data_artifact.py"
+      - "tests/test_data_artifact_validation.py"
+      - "tests/test_publication_validation.py"
+      - ".github/workflows/publication-validation-tests.yml"
+      - ".github/workflows/daily-update.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/validate_publication.py"
+      - "scripts/validate_data_artifact.py"
+      - "tests/test_publication_validation.py"
+      - "tests/test_data_artifact_validation.py"
+      - ".github/workflows/publication-validation-tests.yml"
+      - ".github/workflows/daily-update.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  publication-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Validate current source data snapshot
+        run: python3 scripts/validate_publication.py --data-dir docs/data
+      - name: Parse daily workflow YAML and check shell syntax
+        run: |
+          ruby -ryaml -e '
+            workflow = YAML.load_file(".github/workflows/daily-update.yml")
+            jobs = workflow.fetch("jobs")
+            raise("workflow must default to read-only") unless workflow.dig("permissions", "contents") == "read"
+            compute = jobs.fetch("compute")
+            commit = jobs.fetch("commit")
+            raise("compute must run only on main") unless compute["if"].to_s.include?("refs/heads/main")
+            raise("commit must run only on main") unless commit.fetch("if").to_s.include?("refs/heads/main")
+            raise("commit job must have contents:write") unless commit.dig("permissions", "contents") == "write"
+            compute_checkout = compute.fetch("steps").find { |step| step["uses"].to_s.start_with?("actions/checkout@") }
+            commit_checkout = commit.fetch("steps").find { |step| step["uses"].to_s.start_with?("actions/checkout@") }
+            expected_ref = "$" + "{{ github.sha }}"
+            [compute_checkout, commit_checkout].each do |step|
+              raise("jobs must checkout the exact workflow SHA") unless step.dig("with", "ref") == expected_ref
+              raise("checkout must not persist credentials") unless step.dig("with", "persist-credentials") == false
+            end
+            commit_steps = commit.fetch("steps")
+            token_steps = commit_steps.select { |step| step.fetch("env", {}).key?("GH_TOKEN") }
+            raise("GH_TOKEN must exist only in the final push step") unless token_steps.length == 1 && token_steps.first["name"] == "Push only if main is still at the compute snapshot"
+            raise("commit job must not install Python dependencies") if commit_steps.any? { |step| step.fetch("run", "").include?("pip install") }
+            validator_index = commit_steps.index { |step| step["name"] == "Validate artifact boundary and publication data" }
+            token_index = commit_steps.index(token_steps.first)
+            raise("data validation must precede token exposure") unless validator_index && token_index && validator_index < token_index
+            compute_upload = compute.fetch("steps").find { |step| step["name"] == "Upload generated data for isolated commit" }
+            raise("compute artifact must contain only CSV/JSON data files") unless compute_upload.dig("with", "path").lines.map(&:strip).sort == ["docs/data/*.csv", "docs/data/*.json"]
+            raise("publish must depend on both compute and commit") unless jobs.fetch("publish").fetch("needs") == ["compute", "commit"]
+            commit_script = commit_steps.find { |step| step["name"] == "Commit validated data without hooks" }.fetch("run")
+            push_script = token_steps.first.fetch("run")
+            raise("commit and push must disable Git hooks") unless commit_script.include?("core.hooksPath=/dev/null") && push_script.include?("core.hooksPath=/dev/null")
+            raise("push must reject a changed main branch") unless push_script.include?("ls-remote origin refs/heads/main") && push_script.include?("http.https://github.com/.extraheader")
+            raise("push must not rebase over concurrent main changes") if push_script.include?("git pull") || push_script.include?("--force")
+            workflow.fetch("jobs").each do |job_name, job|
+              job.fetch("steps", []).each_with_index do |step, index|
+                next if step["name"] == "Parse daily workflow YAML and check shell syntax"
+                next unless step["run"]
+                script = step["run"].gsub(/\$\{\{.*?\}\}/, "placeholder")
+                path = "/tmp/#{job_name}-#{index}.sh"
+                File.write(path, script)
+                abort("bash syntax failed: #{path}") unless system("bash", "-n", path)
+              end
+            end
+          '
+      - name: Run standard-library regression tests
+        run: |
+          python3 -m unittest discover -s tests -p 'test_publication_validation.py' -v
+          python3 -m unittest discover -s tests -p 'test_data_artifact_validation.py' -v
+
+  artifact-upload:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Upload the complete allowlisted data directory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: daily-data-transfer-test
+          path: |
+            docs/data/*.csv
+            docs/data/*.json
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  artifact-download:
+    needs: artifact-upload
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Download artifact on a fresh runner
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: daily-data-transfer-test
+          path: generated-data
+      - name: Verify exact data artifact allowlist and byte identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/validate_data_artifact.py --data-dir generated-data
+          diff -qr docs/data generated-data

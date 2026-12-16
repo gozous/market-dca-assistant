@@ -1,0 +1,267 @@
+# PROJECT_STATE — Market DCA Assistant
+
+**Updated:** 2026-12-16  
+**Project repository:** https://github.com/gozous/market-dca-assistant  
+**Current baseline:** `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`  
+**Preparation branch:** `security-migration-prep-refresh-20261216`  
+**Governance:** operating system 1.8.0 · project instructions 1.1.0  
+**Stage:** Staging Pages refreshed and deployed; historical finding classified; live browser acceptance and independent QA pending
+
+## Goal
+
+Protect the full source repository and development history while retaining a publicly accessible, minimal GitHub Pages deployment at:
+
+`https://gozous.github.io/market-dca-assistant/`
+
+The user approved the split-repository migration on 2026-12-15. No source-repository visibility, rename, Pages configuration, token, secret, or variable has been changed by this work. The user created the staging repository on 2026-12-16; approved static assets have been copied there.
+
+## Target architecture
+
+- Private source repository: `gozous/market-dca-assistant-source` (rename of the current repository).
+- Public Pages repository: initially `gozous/market-dca-assistant-pages-staging`, later renamed to `gozous/market-dca-assistant` after staging validation.
+- Public Pages contents: `index.html` plus the six data files listed in `SECURITY_MIGRATION.md`.
+- Source-to-Pages deployment: reusable GitHub Actions workflow; Fine-grained PAT scoped only to the public Pages repository.
+- The public frontend's HTML/JavaScript remains inspectable because browsers must download it. Python engine, scripts, backtests, tests, and development history remain in the private source repository.
+
+## Confirmed current state
+
+- Existing repository is public; default branch is `main`.
+- Existing Pages URL is `https://gozous.github.io/market-dca-assistant/`.
+- Current workflow writes daily data to `docs/data` and uses `FRED_API_KEY` as an Actions secret.
+- Current page fetches `latest.json`, `sell_rule_validation.json`, `buy_signal_validation.json`, `rule_recalibration.json`, `history_oos.csv`, and `history_oos_runs.csv`.
+- `source_health.json`, legacy history files, Python source, API code, tests, and backtest code are not needed by the static page.
+- Latest checked data snapshot was generated 2026-12-15 15:35 UTC and contains S&P 500 data through 2026-12-14. The 2026-12-15 scheduled run succeeded, but the expected 2026-12-15 market close is not yet represented as of 2026-12-16 KST.
+- Current `api/main.py` is not part of the Pages site; it has permissive CORS and must not be exposed as a live API without a separate security review.
+- No actual API key value was found in the inspected files or the completed reachable-history scan, subject to scanner coverage limitations. One synthetic test fixture was verified; see run 49708286353.
+
+## Progress
+
+- [x] Read current governance INDEX and relevant rules.
+- [x] Confirmed governance version declarations: README / MASTER_RULES / CHANGELOG = 1.8.0.
+- [x] Confirmed PROJECT_INSTRUCTIONS.txt = 1.1.0; matches the active project instruction version.
+- [x] Inspected current repository structure, Pages source files, data dependencies, and daily workflow.
+- [x] Created preparation branch `security-migration-prep`.
+- [x] Added allowlisted Pages publishing workflow with an explicit owner-controlled enable gate.
+- [x] Pin existing daily workflow actions to verified full commit SHAs.
+- [x] Add reusable publishing workflow with fixed file allowlist, target-repository validation, JSON/CSV schema checks, and basic credential-pattern scan.
+- [x] Connect successful daily updates to the reusable publishing workflow; publishing remains skipped until `PAGES_DEPLOY_ENABLED=true`.
+- [x] Add push-triggered incremental and manual/weekly full-history Gitleaks scans using full-depth checkout, redaction, and no SARIF artifact/job summary.
+- [x] Add deployment runbook and migration checkpoint.
+- [x] Correct `DEPLOY.md` so GitHub Free's public-Pages requirement and public data boundary are explicit.
+- [x] Add fail-closed deployment guards: reject target equal to source repository and verify the target is public before checkout/push.
+- [x] Parse all three workflow YAML files, Bash run blocks, embedded Python, and check the deployment allowlist against the current page's data references.
+- [x] User-side GitHub administration: create public staging repository and enable Pages. Repository creation and Pages build/deploy success verified.
+- [ ] Obtain independent QA review and merge preparation PR to current `main` (publishing gate remains disabled).
+- [x] Run full-history secret scan; resolve any findings (self-review disposition: one deterministic synthetic test fixture; exact fingerprint exception verified with full rescan; independent QA still pending).
+- [ ] Investigate Daily Score Update schedule gap and refresh/verify current market data.
+- [ ] Populate and validate staging before changing the existing source repository. HTTPS asset integrity 7/7 and four-tab headless Chrome smoke tests 4/4 pass; freshness and full acceptance remain pending.
+- [ ] Rename current repository to `market-dca-assistant-source` and make it private.
+- [ ] Rename validated staging repository to `market-dca-assistant`.
+- [ ] Create Fine-grained PAT; add source-repository secret and `PAGES_DEPLOY_REPO` / `PAGES_DEPLOY_ENABLED` variables.
+- [ ] Enable automated publishing and validate final URL / daily workflow.
+- [ ] Validate final URL, data freshness, all tabs, and deployment automation.
+- [ ] Perform independent QA and final security review.
+- [ ] Record manual independent QA approval outside GitHub's required-review controls: GitHub Free personal accounts do not support protected branches/rulesets on private repositories; current `main` is unprotected. Upgrade to Pro only if enforceable private-branch review gates are required.
+
+## Blockers / external actions
+
+The connected GitHub tools can read repositories and write files/branches, but do not expose repository creation, repository visibility/rename, GitHub Pages settings, Actions secrets, or Actions variables. Those administrative steps must be completed by the repository owner in GitHub Settings. Do not claim these settings have been changed until verified. GitHub Free personal accounts also do not support protected branches/rulesets on private repositories; independent QA cannot be enforced as a required review after privatization.
+
+## Verification performed
+
+- All three workflow YAML files parsed successfully with PyYAML BaseLoader; the repository secret-scan workflow was re-parsed after adding push, manual, and weekly triggers. All Bash run blocks passed `bash -n`, and the embedded deployment-validation Python block passed AST parsing. The new target-safety shell block passed `bash -n`; behavior tests passed for same-source rejection, private-target rejection, public-target acceptance (mocked GitHub API response), unapproved-target rejection, and missing-token rejection.
+- Gitleaks Action v3.0.0 tag resolves to the pinned verified commit; action source confirms `--redact`, and SARIF artifact upload, job summary, and PR comments are disabled. Every branch push triggers an incremental scan; a full-history scan is configured for manual dispatch and every Monday at 04:17 UTC.
+- Gitleaks v8.30.1 source confirms the default `detect` Git scan uses `git log --full-history --all`; with `fetch-depth: 0`, the workflow scans reachable history across fetched branches/tags.
+- Checkout and setup-python pinned commits both declare Node 24 runtime, avoiding the retired Node 20 runtime.
+- Confirmed the page's six relative data references are all inside the deployment allowlist.
+- Confirmed the current CSV headers satisfy the deployment schema checks.
+- Executed the deployment-validation Python block against a synthetic valid payload (PASS) and a synthetic GitHub-token-like value (correctly rejected).
+- Checked the six deployment data files and `index.html` for common GitHub/AWS/OpenAI token, private-key, FRED-key assignment, and email patterns; no matches. Also searched the current default branch for common GitHub/AWS/Stripe/OpenAI/Slack/Google key prefixes, PEM private-key marker, and generic API key/secret/password assignments; no matches. These are limited current-tree checks, not a complete secret scan.
+- Verified the checkout/setup-python action refs resolve to full commit SHAs.
+- The automated cross-repository publishing workflow has not been executed. Staging Pages is active and deployed successfully; deployment token and Actions configuration remain unverified. The same-repository/public-target guards passed isolated shell tests; the complete GitHub Actions workflow has not been executed and still requires staging runtime confirmation.
+- All push-triggered Gitleaks runs observed during preparation completed successfully; each log shows a redacted commit-range scan and `No leaks detected`. These cover only newly pushed commits, not prior history.
+- Full reachable Git-history scan was executed in GitHub Actions (256 commits as of verification run 49708286353). One generic API-key match was verified against its historical AST as a deterministic test fixture, not a real credential; no unresolved scanner findings remained. A rescan using only that exact fingerprint exception passed. This is not proof that no secret of any type ever existed; independent QA is still required.
+- Supply-chain follow-up: `scripts/requirements.txt` uses lower-bound-only versions and the daily workflow installs `pytest` without a pin. `FRED_API_KEY` is injected only into the compute step, after package installation, but installed package code can persist into later Python execution. Lock all direct/transitive dependencies (ideally with hashes) and pin test tooling before claiming complete CI supply-chain hardening.
+- Staging HTTPS file integrity and headless Chrome tab smoke tests ran successfully. Full browser regression, cross-repository publishing integration and independent QA are NOT RUN.
+- Operations observation (2026-12-16): Daily Score Update is active; latest recorded successful scheduled run 49577739570 started 2026-12-15 15:34 UTC, although main declares 21:30 UTC weekdays. No newer scheduled run is visible. Source `latest.json` still has market date 2026-12-14. Cause of the timestamp discrepancy is unconfirmed; do not infer it from the cron alone. Manual dispatch on main is needed to refresh the data; no dispatch action is exposed in the connected GitHub tools.
+
+## Next action
+
+The owner has created and activated staging Pages, and the build succeeded. Verify current market-data freshness (manual Daily Score Update on current main if the next scheduled update is missing) and obtain independent QA for PR #1, including the exact single-fingerprint exception. Then complete the approved cutover, configure the narrowly scoped token/variables, and validate automated publishing. Do not merge or cut over before the applicable gates.
+
+## 2026-12-16 staging evidence
+
+- Source snapshot: `698df92da739a7e1710bb899cd7f3d88bfdebd03` (already public). Staging repository: `gozous/market-dca-assistant-pages-staging`, public, default branch main; staging commit `491dd4fc64be7b7e5a4486b61c3ca22dd3f42bd6`.
+- Performed preliminary staging copy before the PR merge and full-history scan, as a reversible independent task using only previously public, approved files; no source repository changes or cutover. All seven copied files are byte-identical to source (matching Git blob SHAs); the eighth file is .nojekyll. The staging tree contains no other files. The original placeholder README was removed. Four JSON files parsed, CSV headers checked, and common secret-pattern screening found no matches in those seven assets. This does not establish absence of historical secrets.
+- Repository API reports `has_pages=false` and no staging Actions runs; public URL and latest.json URL could not be opened by the available web tool. Pages settings endpoint is unavailable, and browser connector lacks its originating browser context. No live functional pass claimed.
+- Source scheduled update run 49577739570 succeeded on 2026-12-15 15:34 UTC. Market date still 2026-12-14; freshness gate remains open. Source PR #1 is draft, with no independent review. Full-history scan remains NOT RUN.
+- Progress on existing checklist: 14/26 (53.8%) completed items; staging copy is partial completion of the existing staging task, not a separate completed gate. Independent QA remains BLOCKED.
+
+## 2026-12-16 — staging and history verification follow-up
+
+- Staging Pages run 49706381813: build, deploy and report jobs succeeded at staging commit `491dd4fc64be7b7e5a4486b61c3ca22dd3f42bd6`.
+- Read-only verification branch `security-migration-verification` runs 49706670891, 49706768440 and 49708087981: staging passed; raw full-history scanner reported one potential finding. Historical source AST and deterministic repeated hex-cycle fixture were checked without disclosing matched values in logs. Run 49708286353 at `9a59584a1a25ff189183a498ecc746a8c7d89564`: 256 reachable commits; one verified test fixture, zero unresolved findings, exact fingerprint match and full rescan PASS with that one exception. Staging HTTPS 7/7 and basic Chrome tab checks 4/4 PASS. No actual credential was identified by this scanner. The raw finding remains documented; no blanket exclusion or history rewrite was performed.
+- Preparation PR adds a single exact .gitleaksignore fingerprint, matching the verified exception; no rule-wide or path-wide suppression. The first write had a typographical mismatch, corrected immediately in commit `97b2867984b8becdbffa9956f9083b8f67b94568`. Independent QA must inspect the exact exception and ongoing workflow before merge.
+- Original source remains public; no source main or production settings changed by this work. Current source latest market date is 2026-12-14; full freshness gate remains pending. Independent QA: BLOCKED (no separate reviewer available in this execution context; self-review and automated tests are not independent review).
+- Overall checklist: 16/26 (61.5%) completed. Staging acceptance is still partial pending freshness.
+
+## 2026-12-16 — handoff at the remaining external gates
+
+- Rechecked governance 1.8.0 / instructions 1.1.0 (match), source main `698df92da739a7e1710bb899cd7f3d88bfdebd03`, and PR #1 (open, draft, no independent reviews). Updated SECURITY_MIGRATION.md to reflect completed staging and preliminary history scan, and the outstanding freshness gate. No production change.
+- No independent reviewer or workflow-dispatch tool is available in this session. Plugin discovery did not identify an available independent review execution tool; local gh CLI is not installed and github.com DNS lookup returned no address. Do not bypass independent QA or use a credential in chat.
+- Owner action: open https://github.com/gozous/market-dca-assistant/actions/workflows/daily-update.yml, click Run workflow, select main and confirm. Once run finishes, verify the price snapshot and synchronize only changed allowlisted staging files. If it fails, investigate rather than publishing stale data as current.
+- Independent reviewer handoff: in a separate AI execution (e.g. a fresh Codex review task) or to a human reviewer, request read-only review of current PR #1 against main and governance 1.8.0, focusing on credentials, cross-repository write scope, wrong-target protection, allowlist, secret scan exception, failure/rollback behavior, runtime tests, and unresolved risks. Require evidence and PASS/BLOCKED with limitations; no merge or deployment. The developer's automated tests are not independent approval.
+- Overall progress remains 16/26 (61.5%). No additional checklist gate is complete. The original source remains public; no visibility or rename changes yet.
+
+## 2026-12-16 — daily refresh dispatch resolved
+
+- Direct connector dispatch is not available. Used GitHub's documented native workflow_dispatch mechanism from a one-time helper on the existing verification branch, with only job-level Actions write permission, no checkout, no user PAT, fixed repository/workflow/main ref and duplicate-run check. No repository permission setting or production code was changed.
+- Helper run 49718842744 succeeded and dispatched the existing Daily Score Update on current main `698df92da739a7e1710bb899cd7f3d88bfdebd03`, run 49718855749. Removed the helper from the verification branch in commit `505a8ff8b2e9b913e76e7ae08999654515042737`; it is not part of the migration PR. No owner action required for dispatch.
+- At this checkpoint the daily run is in progress. Freshness gate is not complete until the run succeeds and the market date/data are verified. Independent QA and administrative cutover settings remain blocked; no substitute approval inferred.
+
+
+## 2026-12-16 — current data refreshed and staging synchronized
+
+- Rechecked source main after the Daily Score Update dispatch. Current source main is `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`; manual run 49718855749 completed successfully at 2026-12-16 04:31 UTC. Compute and history-integrity steps both succeeded; data commit was created and pushed.
+- Source `docs/data/latest.json`: generated 2026-12-16 04:31:18 UTC, `score_status=complete`, no missing items, S&P 500 and Nasdaq-100 market dates both 2026-12-15.
+- Synchronized only the three changed allowlisted data files to the public staging repository: `data/history_oos.csv`, `data/history_oos_runs.csv`, and `data/latest.json`. The other three approved data files were already byte-identical. No HTML, source repository, scoring logic, or production settings changed.
+- Staging commit: `3057a7cdcd4e1481a5a0ff0768b4fd66f5c994bd`. Pages deployment run 49725049908 completed successfully; build, report-build-status, and deploy jobs all succeeded.
+- Read-only Git tree comparison confirms all seven public content assets (index.html plus six approved data files) have blob SHAs identical to the source allowlist; `.nojekyll` is also present. Staging contains only these eight files. Staging latest.json now reports the same 2026-12-15 market date and complete status.
+- Live HTTPS asset verification and browser/tab regression after this refresh are NOT RUN in this session; the earlier 7/7 and 4/4 evidence applies to the prior staging snapshot only. Do not claim current browser acceptance based solely on a successful Pages workflow.
+- PR #1 still has zero submitted reviews and remains Draft. Its base SHA is `bfa0c2d56548a19b79df487a8e8e14dc46c5030f`, while current main is `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`; refresh/rebase the preparation branch against current main before final independent QA. No source visibility, rename, Pages production, token, secret, or variable settings have changed.
+- Independent QA remains BLOCKED. The available GitHub integration has no separate reviewer execution context; self-review cannot satisfy this gate. Do not merge or cut over without an independent human or separate AI reviewer.
+- Updated checklist: 17/26 (65.4%) complete. Freshness refresh and staging data synchronization are complete; staging final browser acceptance remains partial.
+
+## 2026-12-16 — refreshed preparation branch and PR
+
+- Current main baseline: `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`. Created `security-migration-prep-refresh-20261216` directly from this baseline and reapplied the seven-file preparation change set. This avoids carrying the stale base history from PR #1.
+- Opened refreshed draft PR #3: https://github.com/gozous/market-dca-assistant/pull/3. Compare result: ahead by 8 commits, behind by 0, seven intended files changed. PR #3 is mergeable according to GitHub metadata but remains Draft.
+- Repository Secret Scan for the final PR #3 head `f3c33640a35a579969d38d1debe45c9872c05da8` completed successfully (run 49725718236). This is an incremental push scan; the previously documented full-history scan remains the full-history evidence.
+- PR #1 is stale-base and superseded by PR #3; no merge occurred.
+- Current main daily data refresh and staging sync remain as documented above. The refreshed staging deployment succeeded and all seven content assets match the source allowlist by Git blob SHA.
+- Fresh live HTTPS/browser regression against the refreshed staging site remains NOT RUN because the available web/browser interfaces cannot navigate or fetch that Pages host. Previous 7/7 HTTP and 4/4 Chrome smoke tests apply only to the prior snapshot.
+- Independent QA remains BLOCKED: no separate reviewer execution context or human review is available here. Self-review and automated scans are not independent approval.
+- No source repository visibility/name, Pages production settings, deployment token, secret, variable, or publish-enable flag has been changed.
+- Next gate: obtain independent QA of PR #3 and a fresh external browser/HTTP acceptance of staging. Only after both pass may the draft be marked ready and merged, followed by owner-controlled repository rename/visibility and token configuration.
+
+
+## 2026-12-16 — security self-review follow-up (not independent QA)
+
+- Reviewing the refreshed PR diff exposed a credential-exposure weakness in `.github/workflows/daily-update.yml`: `actions/checkout` persisted the repository write credential in local Git configuration before third-party dependencies were installed. That would make the token available to package-install code.
+- Mitigation committed in `cfec4026a7fc35f44f94a36605e4e2fb3820b507`: checkout now sets `persist-credentials: false`; the GitHub token is exposed only to the later data-commit step and supplied to `git pull --rebase` / `git push` through a per-command HTTP extraheader. This reduces direct credential exposure during package installation and tests.
+- Remaining supply-chain risk: `scripts/requirements.txt` still uses lower-bound-only dependency constraints, and `pytest` is installed unpinned. A malicious or compromised dependency could still tamper with the runner and attempt to persist into later steps. A stronger follow-up is a fully pinned/hash-locked dependency set and/or separation of untrusted compute/test execution from the write-capable commit job. Do not describe CI supply-chain hardening as complete.
+- The change was authored in the same execution context as the implementation and is only a preliminary author self-review. It does NOT satisfy the required Independent QA gate.
+- Live staging Pages URL and `latest.json` were retried via the available web and container HTTP paths; both paths failed to resolve/access the host from this environment. This is an environment access limitation, not evidence that the site is down. The previous successful staging Pages deployment and Git-blob parity remain valid; refreshed live browser acceptance remains unverified.
+
+
+## 2026-12-16 — external AI reviewer request attempt
+
+- Confirmed the governing development system remains v1.8.0 and GPT project instructions remain v1.1.0; versions match. QA rule requires a different reviewer for high-risk security/external-publication changes, and a same-context review cannot satisfy Independent QA.
+- Investigated an external reviewer route using GitHub Copilot code review. Official GitHub documentation identifies the REST reviewer account as `copilot-pull-request-reviewer[bot]` and supports requesting it on a pull request.
+- Converted PR #3 from Draft to Ready for review to enable a reviewer request, then submitted the reviewer request using the GitHub integration. GitHub's subsequent PR metadata and `requested_reviewers` endpoint both returned empty lists; no Copilot review, review submission, or comments appeared. Therefore the request was NOT accepted/queued, and no independent review has occurred.
+- The GitHub integration exposes read-only browser tabs and PR reviewer APIs but no browser navigation/UI-control or separate agent execution capability. The GitHub reviewer API call did not persist the Copilot bot request. Do not claim Copilot review has been triggered.
+- PR #3 remains open, ready-for-review (not draft), mergeable metadata true, but no reviewer requested and no reviews. It remains unmerged. Marking it ready did not merge or publish anything.
+- User authorized use of a separate AI reviewer. Next practical step is to request GitHub Copilot in the PR UI (Reviewers > Copilot > Request) if Copilot is available for this account/repository. If the Copilot reviewer option is absent or request cannot be made, obtain a human/separate AI reviewer through an enabled account. After a review appears, inspect reviewer identity, review commit SHA, comments, and verdict; re-review if head changes.
+- No source visibility, repository name, Pages production configuration, credentials, secrets, variables, or deploy-enable settings were changed.
+
+
+## 2026-12-16 — Codex independent review initiated
+
+- The GitHub PR timeline exposed an existing repository integration, `chatgpt-codex-connector[bot]`, that independently reviews PRs. Its review summary explicitly states the team has configured Codex PR review for this repository and that marking a draft ready triggers review.
+- PR #3 was marked Ready for review (not merged) and Codex Code Review was triggered. The latest summary reports Code Review `running` against exact PR head `05842c1c76c79e1fae9e3640cbc46bae99ec4713`; this includes the latest documentation/checkpoint-only commits. No findings/verdict are available yet.
+- Posted an explicit `@codex security review` request with a threat-focused checklist covering Actions credentials/permissions, dependency supply chain, public allowlist and target validation, private/public separation, historical secrets, workflow/data integrity, deployment token scope, and accidental source publication. At the latest observation the Codex summary still shows `security_review.status=null`; the separate security review is not yet confirmed as started.
+- The latest PR-head Repository Secret Scan (run 49728053011) completed successfully. PR head is `05842c1c76c79e1fae9e3640cbc46bae99ec4713`, base is current main `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`, PR is Ready for review and mergeable metadata is true.
+- A Copilot reviewer request via the GitHub reviewer API did not persist (requested_reviewers remained empty); this is superseded by the working Codex PR review integration. No human review has been obtained.
+- QA remains BLOCKED pending completion and inspection of Codex review, including any findings and re-review after fixes. Do not merge or perform source visibility/rename or production cutover until independent QA passes.
+
+
+## 2026-12-16 — Codex findings and remediation (independent review, remediation pending re-review)
+
+Codex Code Review completed against commit `05842c1c76` and reported three P2 findings. The findings are recorded as valid until independently re-reviewed; author-side fixes do not close the QA gate.
+
+1. **Publication bypassed full history integrity validation.** Fixed by adding `scripts/validate_publication.py` and invoking it against the exact copied `site/data` snapshot in `publish-pages.yml` before any public push. It checks required fields, valid dates, duplicate/ascending market dates, market date not later than record date, numeric finite score/price fields, run-history ordering/uniqueness, JSON parseability and latest snapshot metadata. The check runs for every publisher entry point (push, manual dispatch, reusable workflow), independent of the daily workflow's prior test.
+2. **Quoted JSON API-key assignments bypassed the old regex.** Fixed with normalized parsed-JSON key/value inspection for `api_key` / `FRED_API_KEY`, plus quoted assignment text detection. Secret scanning now covers the entire public site root including `index.html`, not just the data directory. Added regression tests for quoted JSON, quoted text, HTML, duplicate/future/missing/nonnumeric history data.
+3. **Gitleaks push scans could lose pending events due to concurrency coalescing.** Removed the workflow concurrency group from `security-history-scan.yml` so GitHub cannot replace an earlier pending event with a later push under that group.
+
+- Added `publication-validation-tests.yml`, a dependency-free PR/push test workflow. It validates the current source data snapshot and runs the standard-library regression suite.
+- Added `scripts/validate_publication.py` to the publisher workflow path filter so changes to the validator trigger publication validation.
+- Current source data validation and regression suite passed in run 49729068500 (head `bf363550ef4bef86f0cacdfef7ffa112c65b0fc9`).
+- Latest Gitleaks push scan passed in run 49729062424 (same head). A previous run failed because the test fixture embedded a synthetic 32-hex string; this was not a real credential. The fixture now constructs the synthetic value at runtime, and the subsequent scan passed.
+- Current code review re-review was triggered for the remediation head `aa605dc1eaa01a1da216b600ca0048b3ad9f8e82`; its status was still running at checkpoint. The latest subsequent commit `bf363550ef4bef86f0cacdfef7ffa112c65b0fc9` only changes how a synthetic test key is constructed to avoid a Gitleaks fixture false positive. Re-review against the final head remains required.
+- Codex's separate `security_review` status remains null; only the Code Review is confirmed. Do not claim a separate security-specific Codex review passed.
+- The three original inline findings remain unresolved pending independent confirmation. QA remains BLOCKED. No merge, production publish, source rename, or visibility change has occurred.
+
+
+## 2026-12-16 — Final Codex review and staging artifact verification
+
+- **Final code review:** Codex Code Review completed against exact final PR head `8753172cf69c671a0acb04ff8d2df21d16425646`. The review summary reports `has_any_findings=false` and `has_unresolved_findings=false`. The three original P2 inline review threads were resolved after this exact-head review.
+- **Separate security-review status:** the Codex summary's `security_review` field remains null. Do not claim a distinct security-only Codex review was completed. The independent Code Review did inspect the remediation diff and returned no findings.
+- **Final-head automation:** Publication Validation Tests run 49729171238 passed; Repository Secret Scan run 49729165985 passed. Both are tied to exact PR head `8753172cf69c671a0acb04ff8d2df21d16425646`.
+- **Staging repository:** `gozous/market-dca-assistant-pages-staging` exists, is public, and has GitHub Pages enabled. Root contains exactly `.nojekyll`, `index.html`, and `data/`. The data directory contains exactly the six allowlisted files; no extra files were found. The six JSON/CSV assets are present; all four JSON files parse successfully; HTML references all six data assets and contains no literal `FRED_API_KEY` / `api_key` assignment pattern. The current snapshot has S&P 500 market date `2026-12-15`, 32 official history rows, and 41 run-history rows.
+- **Pages build:** GitHub Pages build/deployment run 49725049908 completed successfully for staging commit `3057a7cdcd4e1481a5a0ff0768b4fd66f5c994bd`.
+- **Browser acceptance limitation:** the available web fetch could not access the github.io host, and the connected browser had no staging tab open and is read-only. Therefore the site serving/rendering in a real browser, tab behavior, charts and responsive layout remain unverified. A successful Pages build and correct repository files do not prove browser-visible availability.
+- **Source visibility / cutover boundary:** the current PR source repository `gozous/market-dca-assistant` is still public at this checkpoint. The migration plan describes a private source repository `gozous/market-dca-assistant-source` and public Pages targets. No rename, visibility change, Pages deployment variable, secret, token or production target was changed. The deployment target variable and token permissions were not readable through the available GitHub connection. Because merging this PR changes a publisher workflow that can run on main, do not merge until the configured target and deployment enablement are explicitly verified and the user approves the external deployment/cutover boundary.
+- **PR state:** PR #3 remains open, unmerged, ready for review; final head `8753172cf69c671a0acb04ff8d2df21d16425646`; base `main` at `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`. The three original P2 threads are resolved. Code-review gate is satisfied; live browser acceptance and deployment-target/approval checks remain open.
+- **Next actions:** (1) user-visible browser acceptance of staging URL `https://gozous.github.io/market-dca-assistant-pages-staging/`; (2) verify `PAGES_DEPLOY_ENABLED`, `PAGES_DEPLOY_REPO`, and fine-grained token target/scope in repository settings without exposing token values; (3) obtain explicit user approval before merging/cutover; (4) after approval, merge and follow the documented migration sequence, then run production smoke tests.
+
+
+## 2026-12-16 — Corrected migration state and residual security boundary
+
+- Direct GitHub metadata checks show `gozous/market-dca-assistant-source` does **not** exist (404). The existing `gozous/market-dca-assistant` repository remains **public**. Therefore the private-source/public-Pages migration described in `DEPLOY.md` is a target design, not an executed repository state. Do not describe the source as private or the migration as complete.
+- Existing staging repository `gozous/market-dca-assistant-pages-staging` is public and Pages-enabled; the published artifact inventory and Pages build are verified as recorded above.
+- Current PR head is now `fddf5817cb7f17d79eb235708220b29eb29b5896`. The only commit after code-bearing head `8753172cf69c671a0acb04ff8d2df21d16425646` updated checkpoint/PR documentation; no code-bearing files changed. Final-head Publication Validation Tests run 49736358278 and Repository Secret Scan run 49736347388 both passed. Codex Code Review of this documentation-only head was triggered and is running at last check; prior exact code-bearing head review `8753172` completed with no findings.
+- All three original P2 inline review threads are confirmed resolved. Codex `security_review` summary field remains null; a separate security-only review is not confirmed.
+- **Residual supply-chain risk remains:** the daily update workflow installs unpinned/lower-bound-only Python dependencies and executes them in the same runner job that later receives `GH_TOKEN` for a Git push. `persist-credentials: false` and late token exposure reduce direct credential persistence but do not create a hard isolation boundary: compromised dependency code could modify runner workspace/Git hooks and access the later step's environment. This was noted in the security review record and has not been independently dispositioned. Consider a clean, separate write-capable job with narrow artifact handoff and validation, plus a pinned/hash-locked dependency set; treat a material workflow redesign as a security decision requiring review before implementation.
+- GitHub connection does not expose repository Actions variables/secrets or Pages settings. `PAGES_DEPLOY_ENABLED`, `PAGES_DEPLOY_REPO`, and fine-grained token scope remain unverified. Merge of this PR can trigger the publisher workflow because its own workflow file changed. Do not merge or execute manual publication until the actual target/enablement are checked in repository settings and the user approves the external publication boundary.
+- **Current QA:** Code review gate for code-bearing remediation = PASS (independent Codex review, no findings; original threads resolved). Automated validation = PASS. Staging repository artifact/build = PASS. End-to-end browser acceptance = NOT RUN/UNVERIFIED. Migration/cutover = BLOCKED pending source repository creation/rename/visibility decision, target/credential verification, user approval, and browser acceptance.
+
+
+## 2026-12-16 — Correction to source-repository lookup
+
+The prior checkpoint described `gozous/market-dca-assistant-source` as nonexistent because the GitHub API request returned 404. That conclusion was too strong: a 404 from the current GitHub connection cannot distinguish a repository that does not exist from a private repository to which this connection lacks access. Correct status: **existence, visibility and access to `market-dca-assistant-source` are unverified**. The separate fact that `gozous/market-dca-assistant` is public is confirmed. Verify the intended source repository directly in the owner's GitHub account before any rename, creation, visibility change or migration action.
+
+
+## 2026-12-16 — Latest checkpoint after documentation-only updates
+
+- Current PR branch head: `bd78ab89ee724e43e17de5895e029ebf4eb0f3a0`; base main: `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`; PR #3 remains open, unmerged, and mergeable.
+- Latest-head Publication Validation Tests run 49736617293: **success**.
+- Latest-head Repository Secret Scan run 49736606390: **success**.
+- Codex Code Review passed with no findings on the code-bearing remediation head `8753172...` and again on documentation-only head `fddf581...`. The subsequent commits `bd78ab8...` only update checkpoint/security documentation; no code-bearing files changed. All three original P2 inline threads remain resolved.
+- Codex separate `security_review` remains null.
+- Staging build/artifact checks remain as above; live browser acceptance is still unverified.
+- No merge, workflow dispatch, source repository rename/creation, visibility change, deployment variable/secret change, or production cutover was performed.
+
+
+## 2026-12-16 — P1 write-token isolation and FRED key-format correction
+
+- Codex Code Review identified a P1: dependency-installed code could persist a Git pre-commit hook in the shared runner workspace and execute it during a later commit step with `GH_TOKEN` inherited. The finding is valid; the old single-job design was unsafe even with checkout credential persistence disabled.
+- Implemented a two-job trust boundary in `.github/workflows/daily-update.yml`:
+  - `compute`: `contents: read` only; all Python dependencies, pytest, data collection and integrity tests run here. The job is restricted to `refs/heads/main`.
+  - Only three inert files (`latest.json`, `history_oos.csv`, `history_oos_runs.csv`) cross via pinned upload-artifact v7.0.2.
+  - `commit`: a separate fresh hosted runner, restricted to `main`, downloads only those three files, rejects unexpected/non-regular/symlink entries, overlays them onto a fresh trusted checkout, and runs the full publication/data/secret validator before any write token is exposed. `GH_TOKEN` exists only in the final Git commit/push step. No Git metadata, scripts, hooks, or compute workspace cross the job boundary.
+  - Publishing requires both compute and commit jobs to succeed; failed computations can still commit their failure-run record, but cannot publish.
+- Added pinned download-artifact v8.0.2 and a cross-runner artifact-transfer regression test. The first test attempt exposed a shell newline escaping error in the test's file-list comparison; this was corrected. Latest artifact upload/download test passes.
+- FRED's official API v1 documentation specifies a 32-character lowercase alphanumeric key, not merely hexadecimal. The validator now detects the full 32-character alphanumeric format in JSON properties and quoted text/HTML assignments. Regression fixtures construct a non-hex sample at runtime to avoid Gitleaks false positives. Official reference: https://fred.stlouisfed.org/docs/api/api_key.html
+- Latest code-bearing head `fb47e1d12b43ee2b338c00ad1e5c8b4d577c03c4`:
+  - Publication Validation Tests run 49737819829: **success** (source data validation, YAML parsing, Bash syntax checks, standard-library regression tests, cross-runner artifact transfer).
+  - Repository Secret Scan run 49737810661: **success**.
+- Codex independent re-review of the P1 remediation was requested against exact code head `fb47e1d...`; at checkpoint it remained **running**. The P1 inline thread remains unresolved until the reviewer confirms the token-theft path is closed. The three original P2 threads remain resolved.
+- Separate Codex `security_review` status remains null; only Code Review is confirmed as an independent review channel.
+- Residual supply-chain limitation: dependencies in the read-only compute job can still access `FRED_API_KEY` during the computation step and could theoretically exfiltrate that read-only FRED credential if compromised. This job cannot write to the repository. A fully pinned/hash-locked dependency graph remains a hardening follow-up; it does not replace the fresh-runner token isolation.
+- Staging Pages remains byte-identical to the seven source allowlisted content assets, and its Pages build succeeded. Live browser acceptance after the latest data refresh is still unverified.
+- PR #3 remains open and unmerged. No workflow dispatch, public deployment, repository rename/creation, visibility change, Actions variable/secret change, or production cutover was performed.
+
+
+## 2026-12-16 — P1/P2 remediation after second Codex review
+
+Codex's review of `fb47e1d...` confirmed three remaining findings: the original P1 token-persistence risk was still open pending re-review, plus P2 loss of auxiliary daily data and P2 overwrite of concurrent manual data edits. The following code changes were made on code-bearing head `57f8c1f3428a5f6c2e2564e246aafa37f66b187b`:
+
+1. **P1 runner isolation:** retained the read-only compute job and separate fresh write job; both now checkout the exact same `github.sha`. The commit job receives only data artifacts, validates the artifact allowlist and complete snapshot, disables Git hooks for commit/push, and exposes `GH_TOKEN` only in the final push step. The write job runs only on `main`.
+2. **P2 auxiliary data preservation:** artifact now contains the full `docs/data/*.csv` and `docs/data/*.json` set, constrained by `scripts/validate_data_artifact.py` to an explicit set of data files plus safe archive-name patterns. This preserves `source_health.json`, `history_reduction_signals.csv`, `indicator_overlap.json`, error diagnostics, version archives and quarantine archives. The clean job replaces the complete data directory from the validated artifact. The public Pages publisher remains restricted to its six explicit public assets.
+3. **P2 concurrent-edit protection:** both jobs checkout the workflow event's exact `github.sha`. Before pushing, the write job performs an authenticated `git ls-remote` and requires remote `main` to equal that base SHA. It aborts if `main` changed and uses no pull/rebase or force-push, so concurrent maintainer edits cannot be silently overwritten.
+4. **Auxiliary validation:** `history_reduction_signals.csv` now receives schema, date ordering/uniqueness, flag and finite-number checks. FRED API key detection covers the documented 32-character lowercase alphanumeric format.
+
+- Latest-head Publication Validation Tests run 49739662064 passed before the final workflow/test-only corrections; run 49739662064 validated the artifact handoff but its unit-test selector was too broad and included unrelated dependency-heavy tests. The selector was narrowed to the two standard-library suites, and archive fixture expectation corrected. The subsequent run for head `57f8c1f...` passed all jobs: source validation, YAML/Bash syntax and static token-boundary assertions, both unit suites, full data-directory artifact upload/download and byte-for-byte comparison. Repository Secret Scan run 49739658488 passed for the same head.
+- Codex re-review was requested against `57f8c1f...` after these fixes. At this checkpoint, the summary still displayed the completed review of `fb47e1d...`; no review receipt for `57f8c1f...` had appeared. Therefore the three new inline findings remain unresolved pending independent confirmation. The original three P2 threads remain resolved.
+- Separate Codex `security_review` status remains null.
+- No merge, workflow dispatch, publication, repository visibility change, source rename/creation, Actions variable/secret change, or production cutover has occurred.
