@@ -10,10 +10,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: market-dca-history-secret-scan
-  cancel-in-progress: false
-
+# No concurrency group: GitHub retains only one pending run per group and replaces
+# earlier pending runs. Every push event must retain its own incremental scan.
 jobs:
   gitleaks:
     runs-on: ubuntu-latest
