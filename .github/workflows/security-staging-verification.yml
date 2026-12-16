@@ -78,9 +78,16 @@ jobs:
                       break
           print("Findings verified as deterministic test fixtures:", proven)
           print("Unresolved findings:", len(findings)-proven)
+          expected_fingerprint = "402bb646e5e0216bef7b7a0cadcd2d88faf4327a:tests/test_failure_reasons.py:generic-api-key:13"
+          exact = len(findings) == 1 and proven == 1 and findings[0].get("Fingerprint") == expected_fingerprint
+          if not exact:
+              raise SystemExit("Unresolved or unexpected fingerprint; refuse to allowlist.")
+          from pathlib import Path
+          Path(sys.argv[1]).with_name("verified.ignore").write_text(expected_fingerprint + "\n")
+          print("Exact fingerprint verified: yes")
           PY
-              echo "::error::Potential secret findings; no matched values or exact locations published."
-              exit 2;;
+              gitleaks git --redact=100 --exit-code=2 --log-level=error --log-opts="--full-history --all" --gitleaks-ignore-path="$tmp/verified.ignore" . >"$tmp/recheck.log" 2>&1 || { echo "::error::Full rescan failed with the one verified fingerprint exception."; exit 1; }
+              echo "PASS full history rescan with one exact verified test-fixture fingerprint";;
             *) echo "::error::Scanner failed; no clean result."; exit 1;;
           esac
   staging:
