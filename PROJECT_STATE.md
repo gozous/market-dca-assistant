@@ -143,3 +143,12 @@ The owner has created and activated staging Pages, and the build succeeded. Veri
 - Independent QA remains BLOCKED: no separate reviewer execution context or human review is available here. Self-review and automated scans are not independent approval.
 - No source repository visibility/name, Pages production settings, deployment token, secret, variable, or publish-enable flag has been changed.
 - Next gate: obtain independent QA of PR #3 and a fresh external browser/HTTP acceptance of staging. Only after both pass may the draft be marked ready and merged, followed by owner-controlled repository rename/visibility and token configuration.
+
+
+## 2026-12-16 — security self-review follow-up (not independent QA)
+
+- Reviewing the refreshed PR diff exposed a credential-exposure weakness in `.github/workflows/daily-update.yml`: `actions/checkout` persisted the repository write credential in local Git configuration before third-party dependencies were installed. That would make the token available to package-install code.
+- Mitigation committed in `cfec4026a7fc35f44f94a36605e4e2fb3820b507`: checkout now sets `persist-credentials: false`; the GitHub token is exposed only to the later data-commit step and supplied to `git pull --rebase` / `git push` through a per-command HTTP extraheader. This reduces direct credential exposure during package installation and tests.
+- Remaining supply-chain risk: `scripts/requirements.txt` still uses lower-bound-only dependency constraints, and `pytest` is installed unpinned. A malicious or compromised dependency could still tamper with the runner and attempt to persist into later steps. A stronger follow-up is a fully pinned/hash-locked dependency set and/or separation of untrusted compute/test execution from the write-capable commit job. Do not describe CI supply-chain hardening as complete.
+- The change was authored in the same execution context as the implementation and is only a preliminary author self-review. It does NOT satisfy the required Independent QA gate.
+- Live staging Pages URL and `latest.json` were retried via the available web and container HTTP paths; both paths failed to resolve/access the host from this environment. This is an environment access limitation, not evidence that the site is down. The previous successful staging Pages deployment and Git-blob parity remain valid; refreshed live browser acceptance remains unverified.
