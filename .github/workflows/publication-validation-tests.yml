@@ -6,6 +6,7 @@ on:
       - "scripts/validate_publication.py"
       - "tests/test_publication_validation.py"
       - ".github/workflows/publication-validation-tests.yml"
+      - ".github/workflows/daily-update.yml"
   push:
     branches: [main]
     paths:
@@ -27,5 +28,19 @@ jobs:
           persist-credentials: false
       - name: Validate current source data snapshot
         run: python3 scripts/validate_publication.py --data-dir docs/data
+      - name: Parse daily workflow YAML and check shell syntax
+        run: |
+          ruby -ryaml -e '
+            workflow = YAML.load_file(".github/workflows/daily-update.yml")
+            workflow.fetch("jobs").each do |job_name, job|
+              job.fetch("steps", []).each_with_index do |step, index|
+                next unless step["run"]
+                script = step["run"].gsub(/\\$\\{\\{.*?\\}\\}/, "placeholder")
+                path = "/tmp/#{job_name}-#{index}.sh"
+                File.write(path, script)
+                abort("bash syntax failed: #{path}") unless system("bash", "-n", path)
+              end
+            end
+          '
       - name: Run standard-library regression tests
         run: python3 -m unittest discover -s tests -p 'test_publication_validation.py' -v
