@@ -37,6 +37,23 @@ jobs:
         run: |
           ruby -ryaml -e '
             workflow = YAML.load_file(".github/workflows/daily-update.yml")
+            jobs = workflow.fetch("jobs")
+            raise("workflow must default to read-only") unless workflow.dig("permissions", "contents") == "read"
+            compute = jobs.fetch("compute")
+            commit = jobs.fetch("commit")
+            raise("compute must run only on main") unless compute["if"] == "github.ref == 'refs/heads/main'"
+            raise("commit must run only on main") unless commit.fetch("if").include?("github.ref == 'refs/heads/main'")
+            raise("commit job must have contents:write") unless commit.dig("permissions", "contents") == "write"
+            commit_steps = commit.fetch("steps")
+            token_steps = commit_steps.select { |step| step.fetch("env", {}).key?("GH_TOKEN") }
+            raise("GH_TOKEN must exist only in the final push step") unless token_steps.length == 1 && token_steps.first["name"] == "Push only if main is still at the compute snapshot"
+            raise("commit job must not install Python dependencies") if commit_steps.any? { |step| step.fetch("run", "").include?("pip install") }
+            validator_index = commit_steps.index { |step| step["name"] == "Validate artifact boundary and publication data" }
+            token_index = commit_steps.index(token_steps.first)
+            raise("data validation must precede token exposure") unless validator_index && token_index && validator_index < token_index
+            compute_upload = compute.fetch("steps").find { |step| step["name"] == "Upload generated data for isolated commit" }
+            raise("compute artifact must contain only CSV/JSON data files") unless compute_upload.dig("with", "path").lines.map(&:strip).sort == ["docs/data/*.csv", "docs/data/*.json"]
+            raise("publish must depend on both compute and commit") unless jobs.fetch("publish").fetch("needs") == ["compute", "commit"]
             workflow.fetch("jobs").each do |job_name, job|
               job.fetch("steps", []).each_with_index do |step, index|
                 next if step["name"] == "Parse daily workflow YAML and check shell syntax"
