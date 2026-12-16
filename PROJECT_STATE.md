@@ -2,10 +2,10 @@
 
 **Updated:** 2026-12-16  
 **Project repository:** https://github.com/gozous/market-dca-assistant  
-**Current baseline:** `bfa0c2d56548a19b79df487a8e8e14dc46c5030f`  
-**Preparation branch:** `security-migration-prep`  
+**Current baseline:** `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`  
+**Preparation branch:** `security-migration-prep-refresh-20261216`  
 **Governance:** operating system 1.8.0 · project instructions 1.1.0  
-**Stage:** Staging Pages active; historical finding classified; freshness and independent QA pending
+**Stage:** Staging Pages refreshed and deployed; historical finding classified; live browser acceptance and independent QA pending
 
 ## Goal
 
