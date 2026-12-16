@@ -1,0 +1,115 @@
+name: Pre-cutover read-only verification
+on:
+  push:
+    branches: [security-migration-verification]
+    paths: [".github/workflows/security-staging-verification.yml"]
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned scanner and check current commit
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_ENABLE_SUMMARY: "false"
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+          GITLEAKS_ENABLE_COMMENTS: "false"
+      - name: Scan all reachable Git history without publishing findings
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git rev-list --all --count
+          gitleaks version
+          log="$(mktemp)"
+          trap 'rm -f "$log"' EXIT
+          set +e
+          gitleaks git --redact=100 --exit-code=2 --log-level=error --log-opts="--full-history --all" . >"$log" 2>&1
+          status=$?
+          set -e
+          case "$status" in
+            0) echo "Full reachable Git history: no leaks detected";;
+            2) echo "::error::Potential secret findings. Review securely; no finding details are published."; exit 2;;
+            *) echo "::error::Scanner failed; no clean result."; exit 1;;
+          esac
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify live Pages asset integrity
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, urllib.request, json, csv, io
+          base = "https://gozous.github.io/market-dca-assistant-pages-staging/"
+          expected = {
+              "": "7102f3bde279b835bac57120c05e251ca65de87b",
+              "data/latest.json": "931fd45264b294f790856eb37d88c0f31c2796a6",
+              "data/sell_rule_validation.json": "a3b144ee6c932c33909014f6cdcc91969a515776",
+              "data/buy_signal_validation.json": "bfe1668dd551eaea5667a9fe94332f049ee94f7c",
+              "data/rule_recalibration.json": "3ce54b0cd600f34eff81644ef43d3c39305ea4e9",
+              "data/history_oos.csv": "367a9d13c6e34c31a0fe540ef1e757ce7d7dfa33",
+              "data/history_oos_runs.csv": "65f3209c58dc209f8f3fc59ba922a9aa6860c1cd",
+          }
+          for path, sha in expected.items():
+              req = urllib.request.Request(base + path + "?verification=20261216", headers={"User-Agent":"Market-DCA-Staging-QA"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  assert r.status == 200 and r.geturl().startswith(base)
+                  data = r.read()
+              actual = hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+              assert actual == sha, f"Asset differs from approved snapshot: {path}"
+              if path.endswith(".json"):
+                  json.loads(data)
+              elif path.endswith(".csv"):
+                  assert len(list(csv.DictReader(io.StringIO(data.decode("utf-8-sig"))))) > 0
+              print(f"PASS HTTP 200 and exact Git blob SHA: {path or '/'}")
+          PY
+      - name: Headless browser smoke test of four tabs
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v google-chrome
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          for tab in score index macro oos; do
+            timeout 60 google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-gpu --user-data-dir="$tmp/$tab" --virtual-time-budget=15000 --dump-dom "https://gozous.github.io/market-dca-assistant-pages-staging/#$tab" > "$tmp/$tab.html" 2>"$tmp/$tab.log"
+          done
+          python3 - "$tmp" <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import sys
+          class DOM(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.by_id = {}
+                  self.text = []
+                  self.in_script = 0
+              def handle_starttag(self, tag, attrs):
+                  d = dict(attrs)
+                  if "id" in d:
+                      self.by_id[d["id"]] = d
+                  if tag in ("script", "style"):
+                      self.in_script += 1
+              def handle_endtag(self, tag):
+                  if tag in ("script", "style"):
+                      self.in_script = max(0, self.in_script-1)
+              def handle_data(self, data):
+                  if not self.in_script:
+                      self.text.append(data)
+          for tab in ("score", "index", "macro", "oos"):
+              dom = DOM()
+              dom.feed((Path(sys.argv[1]) / (tab+".html")).read_text())
+              for other in ("score", "index", "macro", "oos"):
+                  assert dom.by_id["tab-"+other]["aria-selected"] == ("true" if other == tab else "false")
+                  assert ("hidden" in dom.by_id["pane-"+other]) == (other != tab)
+              assert "2026-12-14" in " ".join(dom.text), f"Market snapshot not rendered on {tab}"
+              print(f"PASS browser tab selection and market snapshot rendering: {tab}")
+          PY
