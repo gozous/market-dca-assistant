@@ -1,8 +1,8 @@
 # AI_EXECUTION_POLICY — Market DCA Assistant
 
-**상태:** 제안 (PR 검토 전용)  
-**작성일:** 2026-12-16  
-**적용 범위:** AI 에이전트의 저장소 작업, 데이터 갱신, 검증, 배포 준비  
+**상태:** 제안 (PR 검토 전용)
+**작성일:** 2026-12-16
+**적용 범위:** AI 에이전트의 저장소 작업, 데이터 갱신, 검증, 배포 준비
 **상위 규정:** `gozous/ai-development-governance`의 `main`에 있는 `MASTER_RULES.md`, `AI_EXECUTION_PROTOCOL.md`, `QA.md`, `SECURITY.md`, `OPERATIONS.md`
 
 이 문서는 에이전트의 작업 방식과 권한 경계를 정의합니다. 점수 계산, 매수·매도 판단, 임계값 또는 데이터 계산 방법을 변경하지 않습니다.
