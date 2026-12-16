@@ -1,0 +1,214 @@
+# Security Migration — Market DCA Assistant
+
+**Decision:** User-approved on 2026-12-15  
+**Account tier:** GitHub Free  
+**Migration strategy:** private source repository + public allowlisted Pages repository
+
+## 1. Why the repositories must be split
+
+GitHub Free does not provide GitHub Pages publishing from a private repository. The current repository must not simply be made private, because that would stop the existing Pages site.
+
+The approved target is:
+- Private source: `gozous/market-dca-assistant-source`
+- Temporary public staging: `gozous/market-dca-assistant-pages-staging`
+- Final public Pages repository: `gozous/market-dca-assistant`
+- Final public URL: `https://gozous.github.io/market-dca-assistant/`
+
+The staging site is validated before the existing repository is privatized. This avoids taking down the current site before a working replacement exists.
+
+## 2. Public deployment allowlist
+
+Only these files are copied from the private source repository to the public Pages repository:
+
+```text
+index.html
+.nojekyll
+data/
+  latest.json
+  sell_rule_validation.json
+  buy_signal_validation.json
+  rule_recalibration.json
+  history_oos.csv
+  history_oos_runs.csv
+```
+
+The page currently fetches these six data files. Do not publish the rest of `docs/data` by copying the entire directory.
+
+Do not publish:
+- Python source, API code, score engine, backtest, scripts, tests
+- source health diagnostics and legacy/archived CSV files
+- workflow files, project notes, local configuration, or credentials
+- `api/requirements.txt` or `scripts/requirements.txt`
+
+The page's frontend HTML/JavaScript is necessarily public. Moving the repository to private does not hide JavaScript that is sent to visitors. Keeping the Python engine private is possible; hiding the browser-side logic would require moving that logic to an authenticated server-side service.
+
+## 3. Repository owner actions and safe cutover
+
+The connected GitHub integration cannot administer repository creation, visibility, rename, Pages settings, Actions secrets, or Actions variables. The owner must complete the GitHub UI steps. The assistant can populate and test the staging repository after it exists, if the connected GitHub installation has access to it.
+
+### A. Create the public staging Pages repository first
+
+Create a new repository:
+- Name: `market-dca-assistant-pages-staging`
+- Owner: `gozous`
+- Visibility: **Public**
+- Initialize with a README so that the `main` branch exists.
+
+In the new repository, open **Settings → Pages**:
+- Build and deployment: **Deploy from a branch**
+- Branch: `main`
+- Folder: `/(root)`
+- Save.
+
+The staging URL will be:
+`https://gozous.github.io/market-dca-assistant-pages-staging/`
+
+Do not rename or privatize the current source repository yet.
+
+### B. Review and merge the preparation PR
+
+The draft PR is:
+`https://github.com/gozous/market-dca-assistant/pull/1`
+
+Before merging, obtain the required independent QA review of the workflow changes. This is a security-sensitive deployment change; the implementation author's self-review is not an independent QA approval.
+
+The PR adds a gate:
+- `PAGES_DEPLOY_ENABLED` is unset/false by default.
+- Until the owner explicitly sets it to `true`, publishing jobs are skipped.
+- No deployment token is required while the gate is disabled.
+
+After the independent review passes, mark the PR ready and merge it into the current repository's `main`. The existing site remains on its current Pages source.
+
+### C. Scan the complete Git history for secrets
+
+A preliminary full-history scan was already completed on the dedicated verification branch (run 49708286353, 256 reachable commits). One deterministic test fixture was verified by exact fingerprint and historical source, and the rescan with only that exception passed. After independent review and PR merge, open **Actions → Repository Secret Scan → Run workflow** to verify the operational scan on the final source baseline. The workflow also scans each pushed branch's new commit range and repeats a full-history scan every Monday at 04:17 UTC.
+
+The workflow:
+- scans the newly pushed commit range on every branch push
+- supports manual full-history execution and a weekly full-history schedule (Monday 04:17 UTC)
+- checks out all branch/tag history (`fetch-depth: 0`)
+- uses Gitleaks Action v3.0.0 pinned to its verified full commit SHA and Gitleaks version 8.30.1
+- on `workflow_dispatch` and `schedule`, Gitleaks' default Git scan uses `git log --full-history --all`, covering reachable history across fetched refs; push events use the action's commit-range scan
+- invokes Gitleaks with secret redaction
+- disables SARIF artifact upload and job summary to avoid publishing a report containing sensitive findings
+
+If findings exist:
+- identify the credential owner and whether it is still active
+- revoke/rotate any active key immediately
+- update the replacement only in the private source repository's Actions secrets
+- assess whether the exposed value must be removed from Git history; rotation is mandatory for active credentials because making the repository private does not undo prior exposure
+
+Do not treat a failed, skipped, or incomplete scan as a clean result.
+
+### D. Populate and validate staging before cutover
+
+The approved static assets have already been copied from the public source snapshot to the staging repository. Staging Pages build/deployment, HTTP integrity of all seven content assets, and four browser tab smoke tests passed. Before final cutover, refresh the source data, synchronize any changed allowlisted assets to staging, and repeat the required checks.
+
+The staging site must pass:
+- all page tabs and data-dependent sections render
+- all six JSON/CSV requests return successfully
+- current data timestamp and market date are plausible
+- verify the existing Daily Score Update schedule is firing: the latest observed successful scheduled run was 2026-12-15 15:34 UTC, with S&P 500 data through 2026-12-14. Its timestamp does not match the declared 21:30 UTC cron; the reason is unconfirmed. As of 2026-12-16 KST the 2026-12-15 market close is not represented. Trigger Daily Score Update on main through the GitHub Actions UI and confirm fresh data before final cutover.
+- the staging repository contains only `index.html`, `.nojekyll`, and the six approved data files
+- no source code, workflows, tests, API, backtest, legacy data, or credentials are present
+
+If staging fails, leave the existing source repository and website unchanged.
+
+### E. Rename and privatize the current source repository
+
+Only after the secret scan is complete and staging passes, in `https://github.com/gozous/market-dca-assistant/settings`:
+
+1. Open **General**.
+2. Under **Repository name**, rename `market-dca-assistant` to `market-dca-assistant-source`.
+3. Under **Danger Zone → Change repository visibility**, change it to **Private**.
+4. Confirm GitHub's prompts.
+
+This preserves the source repository's commits and branches. Do not delete it or recreate it from a ZIP. GitHub Free automatically unpublishes Pages from a repository when it becomes private.
+
+### F. Rename the validated staging repository to the final Pages name
+
+1. Rename `market-dca-assistant-pages-staging` to `market-dca-assistant`.
+2. Confirm Settings → Pages still points to `main` / `/(root)`.
+3. The target URL should now be `https://gozous.github.io/market-dca-assistant/`.
+
+This ordering means the replacement site is already built and tested before the old Pages source is made private. Some propagation delay after repository rename or Pages publication is still possible.
+
+### G. Create a narrowly scoped deployment token
+
+Create a Fine-grained personal access token:
+- Resource owner: `gozous`
+- Repository access: **Only select repositories**
+- Selected repository: `market-dca-assistant`
+- Repository permission: **Contents — Read and write**
+- Leave Administration, Actions, Workflows, Secrets, and all unrelated permissions disabled.
+- Set an expiry (90 days is a reasonable initial limit).
+
+The token is used only to push the allowlisted static files to the public Pages repository. Never put it in a file, commit, URL, or chat message.
+
+### H. Add source-repository Actions configuration
+
+In the renamed private source repository:
+**Settings → Secrets and variables → Actions**
+
+Add repository secret:
+- Name: `PAGES_DEPLOY_TOKEN`
+- Value: the Fine-grained token created above.
+
+Add repository variables:
+- `PAGES_DEPLOY_REPO = gozous/market-dca-assistant`
+- `PAGES_DEPLOY_ENABLED = true`
+
+Keep the existing `FRED_API_KEY` secret in the private source repository. Do not copy it to the Pages repository.
+
+### I. Run and verify automated publishing
+
+1. Open **Actions → Publish GitHub Pages → Run workflow**.
+2. Confirm the run succeeds and the final URL loads.
+3. Run **Daily Score Update** manually once, then confirm its publish job succeeds.
+4. Confirm a later push to `docs/index.html` or one of the six allowlisted data files triggers publishing.
+
+The daily-update workflow calls the reusable Pages publishing workflow after a successful calculation and history-integrity test. Direct pushes to the relevant page/data files also trigger publishing.
+
+## 4. Security controls and known limits
+
+- The FRED API key remains only in private-source Actions secrets.
+- The deployment token has write access to one public repository only.
+- The publishing workflow copies a fixed allowlist, not the entire `docs/data` folder.
+- Before checkout/push, the workflow rejects a target equal to `GITHUB_REPOSITORY` and verifies through GitHub's public repository API that the target is public. This prevents a misconfigured deployment from overwriting the source repository.
+- The workflow parses JSON and checks required CSV columns before publishing.
+- The target-safety shell guard passed syntax validation and isolated behavior tests: same-source, private-target, unapproved-target, and missing-token cases are rejected; a public staging target is accepted with a mocked public GitHub API response. Full Actions execution remains pending.
+- The workflow scans deployment files for common token/private-key/FRED-key patterns. This is a useful guard, not a replacement for the full Git-history scan. It also rejects the source repository as a deployment target and fails unless the target is public.
+- The current static page uses Google Fonts from `fonts.googleapis.com`; visitors' browsers make a third-party request to Google. Consider removing or self-hosting the fonts if minimizing third-party requests is a requirement.
+- Existing `scripts/requirements.txt` uses lower-bound-only dependency versions and `daily-update.yml` installs `pytest` without a pin. The FRED key is scoped only to the compute step after installation, but malicious package code could persist into later Python execution. Pin/lock all direct and transitive CI dependencies (preferably with hashes) as a separate high-priority supply-chain hardening task; do not claim the migration alone resolves this risk.
+- `api/main.py` currently allows all CORS origins. It is not deployed by GitHub Pages and must not be exposed as a live API without a separate authentication/CORS/rate-limit review.
+- GitHub Free for personal accounts does not provide protected branches or repository rulesets for private repositories; the current `main` branch is also unprotected. After source privatization, GitHub cannot enforce required PR approvals/status checks on that private `main`. Independent QA must therefore be recorded and enforced as a separate manual process. If enforceable private-branch protections are required, GitHub Pro or a platform/plan that supports them is necessary. Keep the workflow minimal and token scope narrow.
+- A public Pages site necessarily exposes its HTML, CSS, JavaScript, and the allowlisted data files.
+- A repository privacy change does not revoke copies, screenshots, or forks made while the source repository was public. No forks were visible in the initial repository metadata check; that is not proof that no external copies exist.
+- The six public data files and `index.html` were checked for common GitHub/AWS/OpenAI token, private-key, FRED-key assignment, and email patterns; no matches were found. This limited pattern check is not a substitute for the full historical scan.
+- Preliminary reachable-history scan and exact-fingerprint rescan succeeded as described above; independent QA and operational scan on the final source baseline remain outstanding.
+- The GitHub integration available in this session does not support repository creation/rename/visibility, Pages configuration, Actions secret management, or Actions variable management. Those owner actions cannot be performed or verified by the assistant in this session.
+
+## 5. Rollback
+
+If staging validation fails:
+- Do not privatize/rename the current source repository.
+- Keep the existing site and current repository untouched.
+- Fix the staging files and repeat validation.
+
+If the final site fails after cutover:
+- Keep the private source repository.
+- Correct the Pages repository or revert the last deployment commit.
+- Do not make the source repository public again merely to restore Pages.
+
+
+## 6. 2026-12-16 — refreshed staging follow-up
+
+This section supersedes the earlier freshness and staging-data status above where they conflict.
+
+- Daily Score Update manual run 49718855749 on current source main succeeded. The compute and history-integrity checks passed, and the updated data was committed to source main. The snapshot was generated at 2026-12-16 04:31:18 UTC; both S&P 500 and Nasdaq-100 market dates are 2026-12-15; `score_status=complete`; `missing_items=[]`.
+- Only the three changed files in the approved public allowlist were synchronized to staging: `data/history_oos.csv`, `data/history_oos_runs.csv`, and `data/latest.json`. The other three approved data files were already identical.
+- Staging Pages deployment run 49725049908 succeeded across build, report-build-status, and deploy jobs. The staging Git tree confirms all seven content assets (index.html and six approved data files) match the corresponding source Git blob SHAs; `.nojekyll` is present and no additional files are present.
+- Staging latest.json reports the same 2026-12-15 market dates and complete status as source.
+- This proves repository-level asset identity and successful Pages deployment, but not a fresh post-deployment browser/HTTP check. The earlier 7/7 HTTP asset and 4/4 Chrome checks were against the previous staging snapshot. Repeat live HTTPS and browser checks against the refreshed staging URL before cutover.
+- PR #1 has no submitted independent reviews. The preparation branch base is behind source main (PR base SHA `bfa0c2d56548a19b79df487a8e8e14dc46c5030f`; current main `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`). Refresh/rebase it and rerun applicable scans/checks before independent QA.
+- The source repository remains public and unchanged in visibility/name; no final Pages rename, deployment token, Actions secret/variable, or production publishing configuration has been changed.
