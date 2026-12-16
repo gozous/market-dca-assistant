@@ -133,7 +133,8 @@ def validate_snapshot(data_dir):
         payload = json.loads(path.read_text(encoding="utf-8"))
         if path.name == "latest.json" and (not payload.get("generated_at_utc") or not payload.get("price_snapshot")):
             raise ValueError("latest.json missing generated_at_utc or price_snapshot")
-    validate_secrets(root)
+    # Scan the entire publication root, including index.html, not only data assets.
+    validate_secrets(root.parent)
 
 def main():
     parser = argparse.ArgumentParser()
