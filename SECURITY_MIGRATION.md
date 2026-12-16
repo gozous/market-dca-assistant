@@ -292,3 +292,14 @@ Codex Code Review of commit `05842c1c76` completed with three P2 findings. Autho
 ## 2026-12-16 — Correction to source-repository lookup
 
 The prior checkpoint described `gozous/market-dca-assistant-source` as nonexistent because the GitHub API request returned 404. That conclusion was too strong: a 404 from the current GitHub connection cannot distinguish a repository that does not exist from a private repository to which this connection lacks access. Correct status: **existence, visibility and access to `market-dca-assistant-source` are unverified**. The separate fact that `gozous/market-dca-assistant` is public is confirmed. Verify the intended source repository directly in the owner's GitHub account before any rename, creation, visibility change or migration action.
+
+
+## 2026-12-16 — Latest checkpoint after documentation-only updates
+
+- Current PR branch head: `bd78ab89ee724e43e17de5895e029ebf4eb0f3a0`; base main: `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`; PR #3 remains open, unmerged, and mergeable.
+- Latest-head Publication Validation Tests run 49736617293: **success**.
+- Latest-head Repository Secret Scan run 49736606390: **success**.
+- Codex Code Review passed with no findings on the code-bearing remediation head `8753172...` and again on documentation-only head `fddf581...`. The subsequent commits `bd78ab8...` only update checkpoint/security documentation; no code-bearing files changed. All three original P2 inline threads remain resolved.
+- Codex separate `security_review` remains null.
+- Staging build/artifact checks remain as above; live browser acceptance is still unverified.
+- No merge, workflow dispatch, source repository rename/creation, visibility change, deployment variable/secret change, or production cutover was performed.
