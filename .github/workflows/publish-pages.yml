@@ -1,0 +1,184 @@
+name: Publish GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/index.html"
+      - "docs/data/latest.json"
+      - "docs/data/sell_rule_validation.json"
+      - "docs/data/buy_signal_validation.json"
+      - "docs/data/rule_recalibration.json"
+      - "docs/data/history_oos.csv"
+      - "docs/data/history_oos_runs.csv"
+      - ".github/workflows/publish-pages.yml"
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      PAGES_DEPLOY_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: market-dca-pages-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: vars.PAGES_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout private source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: main
+          path: source
+          persist-credentials: false
+
+      - name: Validate deployment configuration
+        shell: bash
+        env:
+          PAGES_DEPLOY_REPO: ${{ vars.PAGES_DEPLOY_REPO }}
+          PAGES_DEPLOY_TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$PAGES_DEPLOY_TOKEN"
+          case "$PAGES_DEPLOY_REPO" in
+            gozous/market-dca-assistant-pages-staging|gozous/market-dca-assistant) ;;
+            *)
+              echo "::error::PAGES_DEPLOY_REPO is empty or not an approved deployment target."
+              exit 1
+              ;;
+          esac
+
+          # Never allow a deployment to overwrite the private source repository.
+          if [[ "$PAGES_DEPLOY_REPO" == "$GITHUB_REPOSITORY" ]]; then
+            echo "::error::Deployment target must be different from the source repository."
+            exit 1
+          fi
+
+          # GitHub Free Pages targets must be public. A private or missing target fails closed.
+          visibility="$(curl --fail --silent --show-error --max-time 15 \
+            "https://api.github.com/repos/$PAGES_DEPLOY_REPO" | \
+            python3 -c 'import json,sys; print(json.load(sys.stdin).get("visibility", ""))')"
+          if [[ "$visibility" != "public" ]]; then
+            echo "::error::Deployment target must be a public GitHub repository."
+            exit 1
+          fi
+
+      - name: Checkout public Pages repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: ${{ vars.PAGES_DEPLOY_REPO }}
+          ref: main
+          token: ${{ secrets.PAGES_DEPLOY_TOKEN }}
+          path: site
+          persist-credentials: true
+
+      - name: Build allowlisted public site
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Keep only the Git metadata in the target repository.
+          find site -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+          mkdir -p site/data
+
+          install -m 0644 source/docs/index.html site/index.html
+
+          for file in \
+            latest.json \
+            sell_rule_validation.json \
+            buy_signal_validation.json \
+            rule_recalibration.json \
+            history_oos.csv \
+            history_oos_runs.csv
+          do
+            test -s "source/docs/data/$file"
+            install -m 0644 "source/docs/data/$file" "site/data/$file"
+          done
+
+          touch site/.nojekyll
+
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          root = Path("site")
+          required = [
+              "index.html",
+              "data/latest.json",
+              "data/sell_rule_validation.json",
+              "data/buy_signal_validation.json",
+              "data/rule_recalibration.json",
+              "data/history_oos.csv",
+              "data/history_oos_runs.csv",
+          ]
+          for name in required:
+              path = root / name
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"Missing or empty deployment file: {name}")
+
+          for path in (root / "data").glob("*.json"):
+              json.loads(path.read_text(encoding="utf-8"))
+
+          latest = json.loads((root / "data/latest.json").read_text(encoding="utf-8"))
+          if not latest.get("generated_at_utc") or not latest.get("price_snapshot"):
+              raise SystemExit("latest.json is missing its generation timestamp or price snapshot")
+
+          import csv
+          csv_requirements = {
+              "history_oos.csv": {"sp500_date", "total_score"},
+              "history_oos_runs.csv": {"sp500_date", "status"},
+          }
+          for filename, expected_columns in csv_requirements.items():
+              with (root / "data" / filename).open(encoding="utf-8-sig", newline="") as handle:
+                  reader = csv.DictReader(handle)
+                  if not expected_columns.issubset(set(reader.fieldnames or [])):
+                      raise SystemExit(f"{filename} is missing required columns: {sorted(expected_columns)}")
+
+          html = (root / "index.html").read_text(encoding="utf-8")
+          if "./data/latest.json" not in html:
+              raise SystemExit("index.html does not reference the expected latest.json path")
+          referenced_data = set(re.findall(r"""['"]\./data/([^'"]+)['"]""", html))
+          allowed_data = {Path(name).name for name in required if name.startswith("data/")}
+          unexpected_data = referenced_data - allowed_data
+          if unexpected_data:
+              raise SystemExit(f"index.html references files outside the deployment allowlist: {sorted(unexpected_data)}")
+
+          secret_patterns = [
+              re.compile(r"(?i)(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
+              re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+              re.compile(r"(?i)api_key\s*[=:]\s*['\"]?[0-9a-f]{32}"),
+          ]
+          for path in root.rglob("*"):
+              if not path.is_file() or ".git" in path.parts:
+                  continue
+              try:
+                  text = path.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+              for pattern in secret_patterns:
+                  if pattern.search(text):
+                      raise SystemExit(f"Possible credential detected in deployment file: {path}")
+
+          print(f"Validated {len(required)} allowlisted deployment files.")
+          PY
+
+      - name: Commit and push public site
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -C site config user.name "market-dca-deploy"
+          git -C site config user.email "actions@users.noreply.github.com"
+          git -C site add --all
+          if git -C site diff --cached --quiet; then
+            echo "Public site is already up to date."
+            exit 0
+          fi
+          git -C site commit -m "deploy: publish validated Market DCA Assistant site"
+          git -C site push origin HEAD:main
