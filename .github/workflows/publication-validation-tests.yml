@@ -64,7 +64,7 @@ jobs:
             commit_script = commit_steps.find { |step| step["name"] == "Commit validated data without hooks" }.fetch("run")
             push_script = token_steps.first.fetch("run")
             raise("commit and push must disable Git hooks") unless commit_script.include?("core.hooksPath=/dev/null") && push_script.include?("core.hooksPath=/dev/null")
-            raise("push must reject a changed main branch") unless push_script.include?("git ls-remote origin refs/heads/main")
+            raise("push must reject a changed main branch") unless push_script.include?("ls-remote origin refs/heads/main") && push_script.include?("http.https://github.com/.extraheader")
             raise("push must not rebase over concurrent main changes") if push_script.include?("git pull") || push_script.include?("--force")
             workflow.fetch("jobs").each do |job_name, job|
               job.fetch("steps", []).each_with_index do |step, index|
