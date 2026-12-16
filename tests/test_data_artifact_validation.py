@@ -35,7 +35,7 @@ class DataArtifactValidationTests(unittest.TestCase):
         names = validate_data_artifact(self.root)
         self.assertIn("source_health.json", names)
         self.assertIn("history_reduction_signals.csv", names)
-        self.assertIn("history_oos_old_20261015044347.csv", names)
+        self.assertIn("history_oos_old_20261015044347_1.csv", names)
 
     def test_unexpected_file_rejected(self):
         (self.root / "run.py").write_text("print('bad')", encoding="utf-8")
