@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "scripts/validate_publication.py"
+      - "scripts/validate_data_artifact.py"
+      - "tests/test_data_artifact_validation.py"
       - "tests/test_publication_validation.py"
       - ".github/workflows/publication-validation-tests.yml"
       - ".github/workflows/daily-update.yml"
@@ -45,7 +47,7 @@ jobs:
             end
           '
       - name: Run standard-library regression tests
-        run: python3 -m unittest discover -s tests -p 'test_publication_validation.py' -v
+        run: python3 -m unittest discover -s tests -p 'test_*validation.py' -v
 
   artifact-upload:
     runs-on: ubuntu-latest
@@ -61,9 +63,8 @@ jobs:
         with:
           name: daily-data-transfer-test
           path: |
-            docs/data/latest.json
-            docs/data/history_oos.csv
-            docs/data/history_oos_runs.csv
+            docs/data/*.csv
+            docs/data/*.json
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
@@ -88,14 +89,5 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected="$(printf '%s\n' history_oos.csv history_oos_runs.csv latest.json | sort)"
-          actual="$(find generated-data -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort)"
-          [[ "$actual" == "$expected" ]]
-          if find generated-data -mindepth 1 -maxdepth 1 ! -type f -print -quit | grep -q .; then
-            echo "::error::Artifact contains a non-regular file."
-            exit 1
-          fi
-          for file in history_oos.csv history_oos_runs.csv latest.json; do
-            test ! -L "generated-data/$file"
-            cmp "docs/data/$file" "generated-data/$file"
-          done
+          python3 scripts/validate_data_artifact.py --data-dir generated-data
+          diff -qr docs/data generated-data
