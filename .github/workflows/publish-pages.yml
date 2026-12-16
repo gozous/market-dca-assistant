@@ -130,17 +130,6 @@ jobs:
           if not latest.get("generated_at_utc") or not latest.get("price_snapshot"):
               raise SystemExit("latest.json is missing its generation timestamp or price snapshot")
 
-          import csv
-          csv_requirements = {
-              "history_oos.csv": {"sp500_date", "total_score"},
-              "history_oos_runs.csv": {"sp500_date", "status"},
-          }
-          for filename, expected_columns in csv_requirements.items():
-              with (root / "data" / filename).open(encoding="utf-8-sig", newline="") as handle:
-                  reader = csv.DictReader(handle)
-                  if not expected_columns.issubset(set(reader.fieldnames or [])):
-                      raise SystemExit(f"{filename} is missing required columns: {sorted(expected_columns)}")
-
           html = (root / "index.html").read_text(encoding="utf-8")
           if "./data/latest.json" not in html:
               raise SystemExit("index.html does not reference the expected latest.json path")
@@ -150,24 +139,10 @@ jobs:
           if unexpected_data:
               raise SystemExit(f"index.html references files outside the deployment allowlist: {sorted(unexpected_data)}")
 
-          secret_patterns = [
-              re.compile(r"(?i)(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
-              re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
-              re.compile(r"(?i)api_key\s*[=:]\s*['\"]?[0-9a-f]{32}"),
-          ]
-          for path in root.rglob("*"):
-              if not path.is_file() or ".git" in path.parts:
-                  continue
-              try:
-                  text = path.read_text(encoding="utf-8")
-              except UnicodeDecodeError:
-                  continue
-              for pattern in secret_patterns:
-                  if pattern.search(text):
-                      raise SystemExit(f"Possible credential detected in deployment file: {path}")
-
           print(f"Validated {len(required)} allowlisted deployment files.")
           PY
+          # Validate the exact copied deployment snapshot, regardless of workflow trigger.
+          PYTHONPATH=source python3 source/scripts/validate_publication.py --data-dir site/data
 
       - name: Commit and push public site
         shell: bash
