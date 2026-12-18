@@ -61,14 +61,19 @@ jobs:
             exit 1
           fi
 
-          # GitHub Free Pages targets must be public. A private or missing target fails closed.
-          visibility="$(curl --fail --silent --show-error --max-time 15 \
-            "https://api.github.com/repos/$PAGES_DEPLOY_REPO" | \
-            python3 -c 'import json,sys; print(json.load(sys.stdin).get("visibility", ""))')"
-          if [[ "$visibility" != "public" ]]; then
-            echo "::error::Deployment target must be a public GitHub repository."
-            exit 1
-          fi
+          # Authenticate the metadata lookup without putting the token in argv.
+          # Pin the destination across its planned rename and reject redirects.
+          metadata="$(printf 'Authorization: Bearer %s\n' "$PAGES_DEPLOY_TOKEN" | \
+            curl --disable --header @- --fail --silent --show-error --max-time 15 \
+              "https://api.github.com/repos/$PAGES_DEPLOY_REPO")"
+          python3 -c '
+          import json, os, sys
+          repo = json.load(sys.stdin)
+          if (repo.get("visibility") != "public"
+                  or repo.get("id") != 1498633343
+                  or repo.get("full_name") != os.environ["PAGES_DEPLOY_REPO"]):
+              sys.exit("::error::Expected the approved public Pages repository at the configured name.")
+          ' <<< "$metadata"
 
       - name: Checkout public Pages repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
