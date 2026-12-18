@@ -1,11 +1,11 @@
 # PROJECT_STATE — Market DCA Assistant
 
-**Updated:** 2026-12-16  
+**Updated:** 2026-12-18  
 **Project repository:** https://github.com/gozous/market-dca-assistant  
-**Current baseline:** `0d8d3fd3b149255e05a2d038643a0dad9719cfe5`  
+**Verified source baseline:** `6078753fc39f024a84efd5bf54eb3299ae55ac55`  
 **Preparation branch:** `security-migration-prep-refresh-20261216`  
 **Governance:** operating system 1.8.0 · project instructions 1.1.0  
-**Stage:** Staging Pages refreshed and deployed; historical finding classified; live browser acceptance and independent QA pending
+**Stage:** Daily updates verified. Staging credential registered. Publication disabled. Cutover pending.
 
 ## Goal
 
@@ -13,7 +13,7 @@ Protect the full source repository and development history while retaining a pub
 
 `https://gozous.github.io/market-dca-assistant/`
 
-The user approved the split-repository migration on 2026-12-15. No source-repository visibility, rename, Pages configuration, token, secret, or variable has been changed by this work. The user created the staging repository on 2026-12-16; approved static assets have been copied there.
+The user approved the split-repository migration on 2026-12-15. The 2026-12-18 checkpoint below supersedes older status and access notes. The user created the staging repository on 2026-12-16; approved static assets have been copied there.
 
 ## Target architecture
 
@@ -30,7 +30,7 @@ The user approved the split-repository migration on 2026-12-15. No source-reposi
 - Current workflow writes daily data to `docs/data` and uses `FRED_API_KEY` as an Actions secret.
 - Current page fetches `latest.json`, `sell_rule_validation.json`, `buy_signal_validation.json`, `rule_recalibration.json`, `history_oos.csv`, and `history_oos_runs.csv`.
 - `source_health.json`, legacy history files, Python source, API code, tests, and backtest code are not needed by the static page.
-- Latest checked data snapshot was generated 2026-12-15 15:35 UTC and contains S&P 500 data through 2026-12-14. The 2026-12-15 scheduled run succeeded, but the expected 2026-12-15 market close is not yet represented as of 2026-12-16 KST.
+- The production page showed the December 17 market close, collected December 18 at 09:54 KST. Staging showed the December 15 close, collected December 16.
 - Current `api/main.py` is not part of the Pages site; it has permissive CORS and must not be exposed as a live API without a separate security review.
 - No actual API key value was found in the inspected files or the completed reachable-history scan, subject to scanner coverage limitations. One synthetic test fixture was verified; see run 49708286353.
 
@@ -51,13 +51,13 @@ The user approved the split-repository migration on 2026-12-15. No source-reposi
 - [x] Add fail-closed deployment guards: reject target equal to source repository and verify the target is public before checkout/push.
 - [x] Parse all three workflow YAML files, Bash run blocks, embedded Python, and check the deployment allowlist against the current page's data references.
 - [x] User-side GitHub administration: create public staging repository and enable Pages. Repository creation and Pages build/deploy success verified.
-- [ ] Obtain independent QA review and merge preparation PR to current `main` (publishing gate remains disabled).
+- [x] Independent code review completed and PR #3 merged. Final security review remains open.
 - [x] Run full-history secret scan; resolve any findings (self-review disposition: one deterministic synthetic test fixture; exact fingerprint exception verified with full rescan; independent QA still pending).
-- [ ] Investigate Daily Score Update schedule gap and refresh/verify current market data.
+- [x] Investigate the daily schedule gap and verify successful scheduled refreshes through December 18.
 - [ ] Populate and validate staging before changing the existing source repository. HTTPS asset integrity 7/7 and four-tab headless Chrome smoke tests 4/4 pass; freshness and full acceptance remain pending.
 - [ ] Rename current repository to `market-dca-assistant-source` and make it private.
 - [ ] Rename validated staging repository to `market-dca-assistant`.
-- [ ] Create Fine-grained PAT; add source-repository secret and `PAGES_DEPLOY_REPO` / `PAGES_DEPLOY_ENABLED` variables.
+- [ ] Configure publishing. Staging credential registered. `PAGES_DEPLOY_REPO` and `PAGES_DEPLOY_ENABLED` remain unset.
 - [ ] Enable automated publishing and validate final URL / daily workflow.
 - [ ] Validate final URL, data freshness, all tabs, and deployment automation.
 - [ ] Perform independent QA and final security review.
@@ -65,7 +65,7 @@ The user approved the split-repository migration on 2026-12-15. No source-reposi
 
 ## Blockers / external actions
 
-The connected GitHub tools can read repositories and write files/branches, but do not expose repository creation, repository visibility/rename, GitHub Pages settings, Actions secrets, or Actions variables. Those administrative steps must be completed by the repository owner in GitHub Settings. Do not claim these settings have been changed until verified. GitHub Free personal accounts also do not support protected branches/rulesets on private repositories; independent QA cannot be enforced as a required review after privatization.
+GitHub Settings was accessible through an authenticated browser. Publication and repository cutover remain separate actions. Retain manual independent review records when required reviews cannot be enforced.
 
 ## Verification performed
 
@@ -87,7 +87,7 @@ The connected GitHub tools can read repositories and write files/branches, but d
 
 ## Next action
 
-The owner has created and activated staging Pages, and the build succeeded. Verify current market-data freshness (manual Daily Score Update on current main if the next scheduled update is missing) and obtain independent QA for PR #1, including the exact single-fingerprint exception. Then complete the approved cutover, configure the narrowly scoped token/variables, and validate automated publishing. Do not merge or cut over before the applicable gates.
+Verify the staging target and publication authorization before enabling the publisher. Refresh and compare all allowlisted files and check all four tabs before cutover. Confirm final security review, recovery plan and user approval before any rename or visibility change.
 
 ## 2026-12-16 staging evidence
 
@@ -279,3 +279,10 @@ Codex's review of `fb47e1d...` confirmed three remaining findings: the original 
 - **Configuration not inspected:** `PAGES_DEPLOY_ENABLED`, `PAGES_DEPLOY_REPO`, and `PAGES_DEPLOY_TOKEN` are not readable through this connector. Do not enable publishing or change target/secret until the owner verifies the staging target and fine-grained token scope.
 - **Residual hardening:** Python dependencies in the read-only compute job can still access `FRED_API_KEY` during computation if a dependency is compromised. They cannot write to the repository. A fully pinned/hash-locked dependency graph remains a separate supply-chain hardening task.
 - **No production cutover:** no source rename/private visibility change, staging repository rename, Pages enablement, token/variable mutation, or production deployment was performed.
+
+## 2026-12-18 — Staging credential and daily update checkpoint
+
+- The owner explicitly approved creating and registering the staging-only credential on December 18. The selected target was `gozous/market-dca-assistant-pages-staging` (repository ID 1498633343). The grant includes Contents read/write and mandatory Metadata read-only, with no account permissions. Review scope before any repository rename.
+- GitHub confirmed creation of the source repository Actions secret `PAGES_DEPLOY_TOKEN`. The existing FRED secret remained listed. Repository variables were empty. No test push, publisher activation, repository rename or visibility change was performed in this step. The credential has not yet been tested by the publisher.
+- Scheduled [Daily Score Update](https://github.com/gozous/market-dca-assistant/actions/runs/50196470961) passed compute and commit. Publishing was skipped. The production snapshot was complete with no missing items. Staging is two market days behind.
+- The earlier merge preceded confirmation of deployment settings and refreshed browser acceptance. The staging credential approval does not retroactively confirm those checks. Post-merge push scan 49740616668 was incremental. Final full-history verification and independent security sign-off remain open.
