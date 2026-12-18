@@ -1,2 +1,8 @@
 # One deterministic, non-secret test fixture. Verified by full-history scan and exact historical AST check; no rule/path-wide exclusions.
 402bb646e5e0216bef7b7a0cadcd2d88faf4327a:tests/test_failure_reasons.py:generic-api-key:13
+# Historic publication rejection tests in scan 50236021012. Each match is the same
+# repeated hexadecimal test sequence. No exception applies to a future commit.
+aa605dc1eaa01a1da216b600ca0048b3ad9f8e82:tests/test_publication_validation.py:generic-api-key:44
+d6aa36e7b0380989dac0789517ec09e077a166c0:tests/test_publication_validation.py:generic-api-key:41
+2a3b04b5bbe5d4c7176e2c1a6eddd85e9940148f:tests/test_publication_validation.py:generic-api-key:41
+2a3b04b5bbe5d4c7176e2c1a6eddd85e9940148f:tests/test_publication_validation.py:generic-api-key:44
