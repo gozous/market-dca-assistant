@@ -2,10 +2,10 @@
 
 **Updated:** 2026-12-19
 **Project repository:** https://github.com/gozous/market-dca-assistant  
-**Verified source baseline:** `f09b3569cf24fa8242cf1c5831bfbf652ef1bcc0`
-**Preparation branch:** `fix/market-score-delivery-20261219`
+**Verified source baseline:** `f0d9822aba4c1f0098c3ccc5eb159faec932c485`
+**Merged branch:** `fix/market-score-delivery-20261219`
 **Governance:** operating system 1.8.0 · project instructions 1.1.0  
-**Stage:** Staging publisher enabled and verified. First staging handoff verified. PR #4 merged. Follow-up validation fixes prepared for review. Production cutover pending.
+**Stage:** Staging publisher enabled and verified. First staging handoff verified. PR #5 merged. Five scheduled sessions pending. Production cutover pending.
 
 ## Goal
 
@@ -316,3 +316,10 @@ Codex's review of `fb47e1d...` confirmed three remaining findings: the original 
 - Allow empty VIX and HY percentile fields only with explicit unavailable markers. Essential score inputs remain mandatory. Scheduled runs select main after admission to the concurrency group. Compute and commit use one pinned revision and still reject intervening writes. Manual runs keep the triggering revision.
 - Dashboard 2026-12-19.2 suppresses action guidance while awaiting current data, during delays and on incomplete trend data. Display the last S&P 500 cross-check separately from the market date. Use one rounded fear/greed display band and the engine's unrounded 80 threshold for warnings.
 - Local self-review on the preparation branch covered 36 standard-library tests including replay of 35 market days, optional history field checks, Node syntax and workflow parsing. Confirm Chrome, history integrity, artifact transfer and independent review on the PR before acceptance. No new destinations or access changes. Production cutover and security sign-off remain pending. For rollback revert the change via a reviewed forward commit. Do not rewrite history.
+
+
+## 2026-12-19 — PR #5 deployment checkpoint (supersedes preparation notes)
+
+- [PR #5](https://github.com/gozous/market-dca-assistant/pull/5) merged at 23:27:35 KST. Automatic code review reported no findings on 583df6f. The only following change on 99c7b04 installed the daily dependencies for shared pytest fixtures after the first CI run missed requests. [Final PR checks](https://github.com/gozous/market-dca-assistant/actions/runs/50498800660) passed 36 unit tests, 10 history checks, five Chrome cases and artifact transfer. Simulated 300%, 120% and 250% runs with absent VIX and HY preserved the first official row.
+- [Main checks](https://github.com/gozous/market-dca-assistant/actions/runs/50498891693), [secret scan](https://github.com/gozous/market-dca-assistant/actions/runs/50498891738), [existing Pages](https://github.com/gozous/market-dca-assistant/actions/runs/50498890563) and [staging Pages](https://github.com/gozous/market-dca-assistant-pages-staging/actions/runs/50498907777) passed. The [publisher](https://github.com/gozous/market-dca-assistant/actions/runs/50498891689) matched all seven source and live files at staging df26b910018aa05703c7be5ad08f3be51588a298. Only index.html changed there. Browser confirmed version 2026-12-19.2, Dec 18 market data and the Dec 17 cross-check date.
+- Scheduled observations remain 0/5. Count distinct completed sessions after this release. Inspect the resolver selection and subsequent compute, commit, publish and live checks, including legitimate verify-only skips. A successful push deployment does not count as a scheduled observation. Separate security assessment and production cutover approval remain open.
