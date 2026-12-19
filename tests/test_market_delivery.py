@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
+from score_engine import compute_score
 from scripts import market_clock as clock
 from scripts import verify_pages as pages
 from scripts.validate_data_artifact import check_run_append
@@ -17,10 +18,12 @@ NOW = datetime.fromisoformat("2026-12-19T00:49:30+00:00")
 
 
 def payload():
+    inputs = dict(drawdown_pct=5, cape_percentile=85, fear_greed=40,
+                  credit_spread_percentile=12, ism=2, vix=17, hy_3y_percentile=33)
+    quality = dict.fromkeys(inputs, "live")
+    quality["hy_3y_percentile"] = "reference_only"
     return dict(generated_at_utc="2026-12-19T00:49:22+00:00", score_status="complete",
-                inputs=dict(drawdown_pct=5, cape_percentile=85, fear_greed=40,
-                            credit_spread_percentile=12, ism=2),
-                missing_items=[], result=dict(total_score=28.1, buy_pct=50),
+                inputs=inputs, data_quality=quality, missing_items=[], result=compute_score(inputs).to_dict(),
                 price_snapshot=dict(sp500_date="2026-12-18", nasdaq100_date="2026-12-18",
                                     sp500_close=7301, nasdaq100_close=27826))
 
@@ -201,3 +204,109 @@ class CommitBoundary(unittest.TestCase):
             check_run_append(self.old, self.new, "success")
         (self.old / self.official).write_text(self.before + self.added)
         check_run_append(self.old, self.new, "success")
+
+
+class ScoreIntegrity(unittest.TestCase):
+    def test_recomputed_buy_ranges(self):
+        for dd, pct in [(0, 100), (10, 120), (20, 200), (30, 250), (40, 300)]:
+            with self.subTest(dd=dd):
+                p = payload()
+                p["inputs"].update(drawdown_pct=dd, cape_percentile=30, fear_greed=10,
+                                   credit_spread_percentile=75, ism=-5)
+                p["result"] = compute_score(p["inputs"]).to_dict()
+                self.assertEqual(p["result"]["buy_pct"], pct)
+                self.assertEqual(clock.snapshot_issue(p, NOW), "")
+                self.assertEqual(clock.plan(NOW, p, True)[0], "verify")
+
+    def test_invalid_values_and_tampering(self):
+        for key, bad in [("total_score", 78.1), ("total_score", 101), ("buy_pct", 0),
+                         ("buy_pct", 301), ("buy_pct", True), ("buy_pct", float("nan")),
+                         ("risk_warnings", ["incorrect"])]:
+            p = payload()
+            p["result"][key] = bad
+            self.assertTrue(clock.snapshot_issue(p, NOW), key)
+        for key in ("drawdown_pct", "cape_percentile", "fear_greed", "credit_spread_percentile"):
+            p = payload()
+            p["inputs"][key] = 141
+            p["result"] = compute_score(p["inputs"]).to_dict()
+            self.assertIn("out of range", clock.snapshot_issue(p, NOW))
+
+    def test_missing_only_with_marker(self):
+        for key, marker in (("hy_3y_percentile", "reference_unavailable"), ("vix", "unavailable")):
+            p = payload()
+            p["inputs"][key] = None
+            self.assertTrue(clock.snapshot_issue(p, NOW))
+            p["data_quality"][key] = marker
+            self.assertEqual(clock.snapshot_issue(p, NOW), "")
+            p["inputs"]["fear_greed"] = None
+            self.assertTrue(clock.snapshot_issue(p, NOW))
+
+    def test_source_and_history_agree(self):
+        from scripts.check_snapshot import check_history
+        data = ROOT / "docs/data"
+        p = json.loads((data / "latest.json").read_bytes())
+        self.assertEqual(clock.score_issue(p), "")
+        check_history(data, p)
+        p["result"]["total_score"] += 1
+        with self.assertRaisesRegex(ValueError, "total_score"):
+            check_history(data, p)
+
+    def test_current_history_replays(self):
+        with (ROOT / "docs/data/history_oos.csv").open(encoding="utf-8-sig") as f:
+            for row in csv.DictReader(f):
+                with self.subTest(day=row["sp500_date"]):
+                    keys = ("drawdown_pct", "cape_percentile", "fear_greed",
+                            "credit_spread_percentile", "ism", "vix")
+                    inputs = {k: float(row[k]) if row[k] else None for k in keys}
+                    result = compute_score(inputs).to_dict()
+                    for key in ("total_score", "buy_pct"):
+                        self.assertEqual(result[key], float(row[key]))
+                    self.assertEqual(";".join(result["risk_warnings"]), row["risk_warnings"])
+
+    def test_optional_columns_preserve_required_history_checks(self):
+        from scripts.validate_publication import validate_official
+        with (ROOT / "docs/data/history_oos.csv").open(encoding="utf-8-sig") as f:
+            original = list(csv.DictReader(f))[-1]
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "history_oos.csv"
+            def write(row):
+                with file.open("w", newline="") as f:
+                    writer = csv.DictWriter(f, fieldnames=original.keys())
+                    writer.writeheader()
+                    writer.writerow(row)
+            for key, marker in (("vix", "unavailable"), ("hy_3y_percentile", "reference_unavailable")):
+                row = {**original, key: "", "dq_" + key: marker}
+                write(row)
+                validate_official(file)
+                for change in [{"dq_" + key: "live"}, {key: "10"}, {"fear_greed": ""}]:
+                    write({**row, **change})
+                    with self.assertRaises(ValueError):
+                        validate_official(file)
+
+    def test_dashboard_thresholds_and_expiration(self):
+        html = (ROOT / "docs/index.html").read_text(encoding="utf-8")
+        def part(start, end):
+            i = html.index(start)
+            return html[i:html.index(end, i)]
+        js = "\n".join([
+            part("function techScore", "function getCss"), part("const TH =", "function macroItemText"),
+            part("const NYSE_HOLIDAYS", "function renderDataBanner"),
+            part("function localCompute", "function applyResult"),
+        ])
+        js += "\nconst p=" + json.dumps(payload()) + """
+        const assert = require("node:assert/strict");
+        for (const [v, name] of [[24,'극단적 공포'], [25,'공포'], [40.43,'공포'], [44.5,'중립'],
+            [55,'중립'], [56,'탐욕'], [75,'탐욕'], [76,'극단적 탐욕'], [79.9,'극단적 탐욕'], [80,'극단적 탐욕']]) {
+            const r = localCompute({...p.inputs, fear_greed:v});
+            assert.equal(fgBand(v),name);
+            assert.ok(judgeFg(v,30).read.includes(name));
+            assert.ok(r.sub_scores.fear_greed.reason.includes("'"+name+"'"));
+            assert.equal(r.risk_warnings.includes('Extreme Greed 국면'),v >= 80);
+        }
+        assert.match(crosscheckLabel(p),/확인 불가/);
+        p.price_crosscheck={checked:9,last_checked_date:'2026-12-17'};
+        assert.match(crosscheckLabel(p),/2026-12-17까지.*대기/);
+        p.price_crosscheck.last_checked_date='2026-12-18';
+        assert.match(crosscheckLabel(p),/2026-12-18 완료/);
+        """
+        subprocess.run(["node", "-e", js], check=True)

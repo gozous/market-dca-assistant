@@ -19,7 +19,31 @@ permissions:
   contents: read
 
 jobs:
+  # Resolve after workflow concurrency admits this run. No computed data selects
+  # the revision that is later checked out by the write-capable job.
+  resolve:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      source_sha: ${{ steps.pin.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'refs/heads/main' || github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows
+      - id: pin
+        run: |
+          set -euo pipefail
+          revision="$(git rev-parse --verify HEAD)"
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          echo "source_sha=$revision" >> "$GITHUB_OUTPUT"
+          echo "Event $GITHUB_SHA · selected $revision" >> "$GITHUB_STEP_SUMMARY"
+
   compute:
+    needs: resolve
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -30,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.resolve.outputs.source_sha }}
           persist-credentials: false
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
@@ -95,8 +119,8 @@ jobs:
   commit:
     # Run even when computation/test fails so its failure record can be committed.
     # This job uses a fresh runner; no third-party Python package or compute-job workspace is present.
-    if: ${{ always() && needs.compute.outputs.mode == 'compute' && needs.compute.outputs.integrity_outcome == 'success' && (needs.compute.outputs.compute_outcome == 'success' || needs.compute.outputs.compute_outcome == 'failure') && needs.compute.result != 'cancelled' && github.ref == 'refs/heads/main' }}
-    needs: compute
+    if: ${{ always() && needs.resolve.result == 'success' && needs.compute.outputs.mode == 'compute' && needs.compute.outputs.integrity_outcome == 'success' && (needs.compute.outputs.compute_outcome == 'success' || needs.compute.outputs.compute_outcome == 'failure') && needs.compute.result != 'cancelled' && github.ref == 'refs/heads/main' }}
+    needs: [resolve, compute]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -106,7 +130,7 @@ jobs:
       - name: Checkout trusted source branch on a clean runner
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.resolve.outputs.source_sha }}
           persist-credentials: false
 
       - name: Download only generated data

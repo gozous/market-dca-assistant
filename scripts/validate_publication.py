@@ -24,6 +24,7 @@ NUMERIC_REQUIRED = [
     "cape_percentile", "fear_greed", "credit_spread_percentile",
     "hy_3y_percentile", "ism", "vix",
 ]
+OPTIONAL_INPUTS = {"vix": "unavailable", "hy_3y_percentile": "reference_unavailable"}
 RUN_REQUIRED = ["run_utc", "date_utc", "sp500_date", "status"]
 
 def read_csv(path):
@@ -50,13 +51,24 @@ def validate_official(path):
     if not rows:
         raise ValueError(f"{path.name}: no history rows")
     for line, row in enumerate(rows, start=2):
+        absent = set()
+        for key, marker in OPTIONAL_INPUTS.items():
+            missing = not (row.get(key) or "").strip()
+            if missing != (row["dq_" + key] == marker):
+                raise ValueError(f"{path.name}:{line}: inconsistent optional field {key}")
+            if missing:
+                absent.add(key)
         for name in OFFICIAL_REQUIRED:
+            if name in absent:
+                continue
             if not (row.get(name) or "").strip():
                 raise ValueError(f"{path.name}:{line}: empty required field {name}")
         for name in ("date_utc", "sp500_date"):
             if not valid_date(row[name]):
                 raise ValueError(f"{path.name}:{line}: invalid {name}")
         for name in NUMERIC_REQUIRED:
+            if name in absent:
+                continue
             try:
                 number = float(row[name])
             except (TypeError, ValueError):

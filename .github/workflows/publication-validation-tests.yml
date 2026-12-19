@@ -7,6 +7,8 @@ on:
       - "scripts/check_snapshot.py"
       - "scripts/verify_pages.py"
       - "scripts/compute_daily.py"
+      - "score_engine/**"
+      - "tests/test_history_integrity.py"
       - "tests/test_market_delivery.py"
       - "tests/check_delivery_ui.py"
       - ".github/workflows/publish-pages.yml"
@@ -24,6 +26,8 @@ on:
       - "scripts/check_snapshot.py"
       - "scripts/verify_pages.py"
       - "scripts/compute_daily.py"
+      - "score_engine/**"
+      - "tests/test_history_integrity.py"
       - "tests/test_market_delivery.py"
       - "tests/check_delivery_ui.py"
       - ".github/workflows/publish-pages.yml"
@@ -62,9 +66,13 @@ jobs:
             raise("commit job must have contents:write") unless commit.dig("permissions", "contents") == "write"
             compute_checkout = compute.fetch("steps").find { |step| step["uses"].to_s.start_with?("actions/checkout@") }
             commit_checkout = commit.fetch("steps").find { |step| step["uses"].to_s.start_with?("actions/checkout@") }
-            expected_ref = "$" + "{{ github.sha }}"
+            resolve = jobs.fetch("resolve")
+            first = resolve.fetch("steps").first.fetch("with")
+            raise("invalid source resolution") unless first.fetch("ref").include?("refs/heads/main") && first.fetch("persist-credentials") == false
+            raise("source selection must be read-only") if resolve.key?("permissions")
+            expected_ref = "$" + "{{ needs.resolve.outputs.source_sha }}"
             [compute_checkout, commit_checkout].each do |step|
-              raise("jobs must checkout the exact workflow SHA") unless step.dig("with", "ref") == expected_ref
+              raise("jobs must checkout the same pinned revision") unless step.dig("with", "ref") == expected_ref
               raise("checkout must not persist credentials") unless step.dig("with", "persist-credentials") == false
             end
             commit_steps = commit.fetch("steps")
@@ -100,6 +108,20 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_market_delivery.py' -v
           python3 -m unittest discover -s tests -p 'test_publication_validation.py' -v
           python3 -m unittest discover -s tests -p 'test_data_artifact_validation.py' -v
+
+  history-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - run: |
+          python3 -m pip install -r scripts/requirements.txt pytest
+          python3 -m pytest tests/test_history_integrity.py -q
 
   artifact-upload:
     runs-on: ubuntu-latest

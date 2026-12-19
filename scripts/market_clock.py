@@ -4,9 +4,15 @@ Source: https://www.nyse.com/trade/hours-calendars (2026–2028).
 import json
 import math
 import os
+import sys
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+# Direct invocations from both the source and publisher workspaces.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from score_engine import compute_score
 
 NY = ZoneInfo("America/New_York")
 UTC = timezone.utc
@@ -52,16 +58,37 @@ def snapshot_issue(payload, now):
         return "invalid generation timestamp"
     if payload.get("score_status") != "complete" or payload.get("missing_items") != []:
         return "incomplete score"
+    return score_issue(payload)
+
+
+def score_issue(payload):
+    """Use the same unrounded engine inputs as compute_daily, including for bucket edges."""
     inputs = payload.get("inputs") or {}
-    for key in ("drawdown_pct", "cape_percentile", "fear_greed", "credit_spread_percentile", "ism"):
+    quality = payload.get("data_quality") or {}
+    for key in ("drawdown_pct", "cape_percentile", "fear_greed", "credit_spread_percentile", "ism",
+                "hy_3y_percentile", "vix"):
         value = inputs.get(key)
+        if value is None and key in ("hy_3y_percentile", "vix"):
+            expected = "reference_unavailable" if key == "hy_3y_percentile" else "unavailable"
+            if quality.get(key) != expected:
+                return f"unmarked missing {key}"
+            continue
         if type(value) not in (int, float) or not math.isfinite(value):
             return f"invalid score input {key}"
+        if key != "ism" and (value < 0 or (key != "vix" and value > 100)):
+            return f"out of range {key}"
+        if quality.get(key) != ("reference_only" if key == "hy_3y_percentile" else "live"):
+            return f"invalid data quality for {key}"
+    expected = compute_score(inputs).to_dict()
     result = payload.get("result") or {}
-    for key in ("total_score", "buy_pct"):
+    for key, upper in (("total_score", 100), ("buy_pct", 300)):
         value = result.get(key)
-        if type(value) not in (int, float) or not 0 <= value <= 100:
+        if type(value) not in (int, float) or not 0 <= value <= upper:
             return f"invalid {key}"
+        if value != expected[key]:
+            return f"recalculation mismatch: {key}"
+    if result.get("risk_warnings") != expected["risk_warnings"]:
+        return "risk warning mismatch"
     return ""
 
 
