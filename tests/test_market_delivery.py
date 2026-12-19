@@ -150,3 +150,54 @@ class Delivery(unittest.TestCase):
             pages.verify_tree(files, site)
             with self.assertRaisesRegex(ValueError, "mismatch"):
                 pages.verify_tree({**files, "index.html": b"changed"}, site)
+
+
+class CommitBoundary(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.old, self.new = Path(folder.name), Path(folder.name) / "new"
+        self.new.mkdir()
+        self.runs = "history_oos_runs.csv"
+        self.official = "history_oos.csv"
+        self.head = "run_utc,date_utc,sp500_date,status,note\n"
+        self.before = "date_utc,sp500_date\n2026-12-18,2026-12-17\n"
+        self.added = "2026-12-19,2026-12-18\n"
+        (self.old / self.runs).write_text(self.head)
+        (self.old / self.official).write_text(self.before)
+        (self.new / self.official).write_text(self.before + self.added)
+        (self.new / "latest.json").write_text(json.dumps(payload()))
+
+    def run_row(self, status):
+        (self.new / self.runs).write_text(
+            self.head + f"2026-12-19T00:49:22+00:00,2026-12-19,2026-12-18,{status},\n")
+
+    def test_late_failure_records_diagnostic_only(self):
+        for status in ("recorded", "kept_existing"):
+            self.run_row(status)
+            check_run_append(self.old, self.new, "failure")
+            with (self.new / self.runs).open() as f:
+                row = list(csv.DictReader(f))[0]
+            self.assertEqual(row["status"], "failed")
+            self.assertEqual(row["sp500_date"], "")
+            self.assertTrue(row["note"])
+
+    def test_failure_cannot_be_published_as_success(self):
+        self.run_row("failed")
+        with self.assertRaises(ValueError):
+            check_run_append(self.old, self.new, "success")
+
+    def test_official_history_must_match_the_run(self):
+        self.run_row("recorded")
+        check_run_append(self.old, self.new, "success")
+        for change in (self.before, self.before + self.added * 2, self.before.replace("17", "16") + self.added):
+            (self.new / self.official).write_text(change)
+            with self.assertRaises(ValueError):
+                check_run_append(self.old, self.new, "success")
+
+    def test_same_session_retry_preserves_history(self):
+        self.run_row("kept_existing")
+        with self.assertRaises(ValueError):
+            check_run_append(self.old, self.new, "success")
+        (self.old / self.official).write_text(self.before + self.added)
+        check_run_append(self.old, self.new, "success")

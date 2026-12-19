@@ -119,7 +119,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/validate_data_artifact.py --data-dir generated-data --previous docs/data
+          python3 scripts/validate_data_artifact.py --data-dir generated-data --previous docs/data --outcome "${{ needs.compute.outputs.compute_outcome }}"
           if [[ "${{ needs.compute.outputs.compute_outcome }}" == "failure" ]]; then
             # A failed computation may append diagnostics only.
             install -m 0644 generated-data/history_oos_runs.csv docs/data/history_oos_runs.csv
