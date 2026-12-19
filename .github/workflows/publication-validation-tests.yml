@@ -120,7 +120,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: |
-          python3 -m pip install pandas pytest
+          python3 -m pip install -r scripts/requirements.txt pytest
           python3 -m pytest tests/test_history_integrity.py -q
 
   artifact-upload:
