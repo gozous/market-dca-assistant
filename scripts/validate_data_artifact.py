@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fail-closed allowlist for inert docs/data artifacts crossing runner boundaries."""
 import argparse
+import csv
 import re
 import stat
 from pathlib import Path
@@ -67,11 +68,24 @@ def validate_data_artifact(data_dir):
     return sorted(names)
 
 
+def check_run_append(previous, incoming):
+    """Do not replace history with a truncated, reordered or rewritten artifact."""
+    def rows(root):
+        with (root / "history_oos_runs.csv").open(encoding="utf-8-sig", newline="") as f:
+            return list(csv.reader(f))
+    old, new = rows(previous), rows(incoming)
+    if not old or new[:len(old)] != old or len(new) != len(old) + 1:
+        raise ValueError("Expected exactly one new run and all previous rows intact")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", required=True, type=Path)
+    parser.add_argument("--previous", type=Path)
     args = parser.parse_args()
     names = validate_data_artifact(args.data_dir)
+    if args.previous:
+        check_run_append(args.previous, args.data_dir)
     print(f"Validated {len(names)} inert data files.")
 
 

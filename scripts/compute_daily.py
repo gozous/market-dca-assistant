@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from score_engine import compute_score, default_config
 from scripts import data_sources as ds
-from scripts import freshness
+from scripts import freshness, market_clock
 from scripts import price_crosscheck
 from scripts import reduction_signals
 
@@ -32,7 +32,7 @@ DATA_DIR = REPO_ROOT / "docs" / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 # 기록 파일/입력의 열 구성(순서 고정). 값이 없을 때 채우는 값은 없다: 조회에 실패한 항목은 None(빈 칸)이다.
-INPUT_KEYS = ("drawdown_pct", "cape_percentile", "fear_greed", "credit_spread_percentile", "ism", "net_flow_index", "vix", "hy_3y_percentile")
+INPUT_KEYS = ("drawdown_pct", "cape_percentile", "fear_greed", "credit_spread_percentile", "hy_3y_percentile", "ism", "net_flow_index", "vix")
 
 
 # 화면/로그에서 쓰는 항목 키 → 실패 사유 기록기(data_sources.FAILURE_REASONS)의 키
@@ -361,7 +361,7 @@ def _is_complete_payload(old):
     return old.get("result") is not None and substitute_count((old.get("data_quality") or {}).values()) == 0
 
 
-def _latest_should_update(latest_path, new_payload):
+def _latest_block_reason(latest_path, new_payload):
     """latest.json은 화면용 '현재 상태'다. 다음 경우엔 기존 파일을 지키고 갱신하지 않는다.
     - 기존 파일의 시장일이 더 최신이다(과거 데이터로 되돌리지 않는다).
     - 같은 시장일인데 기존은 점수가 산출된 완전한 결과이고 새 결과는 산출 불가다(덜 완전한 결과로 덮어쓰지 않는다).
@@ -371,14 +371,18 @@ def _latest_should_update(latest_path, new_payload):
         old_date = (old.get("price_snapshot") or {}).get("sp500_date")
         old_complete = _is_complete_payload(old)
     except (OSError, ValueError, AttributeError):
-        return True
+        return ""
     new_date = new_payload["price_snapshot"].get("sp500_date")
     new_complete = new_payload.get("score_status") == "complete"
     if old_date and new_date and str(old_date) > str(new_date):
-        return False
+        return f"시장일 역전 방지 ({old_date} > {new_date})"
     if old_date == new_date and old_complete and not new_complete:
-        return False
-    return True
+        return "동일 시장일의 완전한 결과 보존 (새 점수 산출 불가)"
+    return ""
+
+
+def _latest_should_update(latest_path, new_payload):
+    return not _latest_block_reason(latest_path, new_payload)
 
 
 def _handle_failure(now, reason):
@@ -418,6 +422,15 @@ def main():
         "failure_reasons": failure_report(),  # 조회 실패 항목의 사유(성공한 항목은 없음)
     }
 
+    latest_path = DATA_DIR / "latest.json"
+    blocked = _latest_block_reason(latest_path, payload)
+    if os.environ.get("REQUIRE_LATEST_CLOSE") == "1":
+        problem = blocked or market_clock.snapshot_issue(payload, now)
+        if problem:
+            if missing:
+                problem += " · 누락 " + ", ".join(missing)
+            return _handle_failure(now, problem)
+
     # 순서: 실행 이력 → 공식 OOS 기록(산출된 날만) → 화면용 latest.json
     if missing:
         why = "; ".join(f"{k}: {reason_for(k)}" for k in missing)
@@ -432,11 +445,10 @@ def main():
     _write_buy_signal_validation()
     _write_rule_recalibration()
 
-    latest_path = DATA_DIR / "latest.json"
-    if _latest_should_update(latest_path, payload):
+    if not blocked:
         _atomic_write_json(latest_path, payload)
     else:
-        print("[주의] 기존 latest.json이 같은 시장일의 완전한 결과라서 산출 불가 결과로 덮어쓰지 않음")
+        print(f"[주의] {blocked}")
 
     if missing:
         print(f"[실패] 점수 산출 불가: 조회 실패 항목 {missing}. 대체값은 쓰지 않습니다.", file=sys.stderr)

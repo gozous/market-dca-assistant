@@ -3,6 +3,14 @@ name: Publication Validation Tests
 on:
   pull_request:
     paths:
+      - "scripts/market_clock.py"
+      - "scripts/check_snapshot.py"
+      - "scripts/verify_pages.py"
+      - "scripts/compute_daily.py"
+      - "tests/test_market_delivery.py"
+      - "tests/check_delivery_ui.py"
+      - ".github/workflows/publish-pages.yml"
+      - "docs/index.html"
       - "scripts/validate_publication.py"
       - "scripts/validate_data_artifact.py"
       - "tests/test_data_artifact_validation.py"
@@ -12,6 +20,14 @@ on:
   push:
     branches: [main]
     paths:
+      - "scripts/market_clock.py"
+      - "scripts/check_snapshot.py"
+      - "scripts/verify_pages.py"
+      - "scripts/compute_daily.py"
+      - "tests/test_market_delivery.py"
+      - "tests/check_delivery_ui.py"
+      - ".github/workflows/publish-pages.yml"
+      - "docs/index.html"
       - "scripts/validate_publication.py"
       - "scripts/validate_data_artifact.py"
       - "tests/test_publication_validation.py"
@@ -77,8 +93,11 @@ jobs:
               end
             end
           '
+      - name: Check the dashboard in headless Chrome
+        run: python3 tests/check_delivery_ui.py
       - name: Run standard-library regression tests
         run: |
+          python3 -m unittest discover -s tests -p 'test_market_delivery.py' -v
           python3 -m unittest discover -s tests -p 'test_publication_validation.py' -v
           python3 -m unittest discover -s tests -p 'test_data_artifact_validation.py' -v
 

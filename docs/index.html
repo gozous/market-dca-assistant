@@ -1068,6 +1068,45 @@ function failReasonOf(payload, key){
   return '사유 기록 없음(사유를 남기는 기능 이전에 수집된 데이터예요. 다음 자동 실행부터 표시돼요)';
 }
 
+// US cash sessions. Keep the embedded calendar in sync with scripts/market_clock.py.
+const NYSE_HOLIDAYS = {"2026": "01-01 01-19 02-16 04-03 05-25 06-19 07-03 09-07 11-26 12-25", "2027": "01-01 01-18 02-15 03-26 05-31 06-18 07-05 09-06 11-25 12-24", "2028": "01-17 02-21 04-14 05-29 06-19 07-04 09-04 11-23 12-25"};
+const NYSE_EARLY = "2026-11-27 2026-12-24 2027-11-26 2028-07-03 2028-11-24";
+function latestSession(now){
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+  }).formatToParts(now);
+  const ny = Object.fromEntries(parts.map(({type,value}) => [type,value]));
+  const localDay = Date.parse(ny.year+'-'+ny.month+'-'+ny.day+'T00:00:00Z');
+  for(let t=localDay; ; t-=86400000){
+    const d = new Date(t), day = d.toISOString().slice(0,10);
+    const closed = NYSE_HOLIDAYS[day.slice(0,4)];
+    if (!closed) return null;
+    if ([0,6].includes(d.getUTCDay()) || closed.split(' ').includes(day.slice(5))) continue;
+    const hour = NYSE_EARLY.split(' ').includes(day) ? 13 : 16;
+    if (t === localDay && Number(ny.hour) < hour) continue;
+    return {day, due: t + (21*60+30)*60000};
+  }
+}
+function deliveryStatus(p, now=new Date()){
+  const expected = latestSession(now);
+  if (!expected) return '거래일 확인 불가 · 달력 갱신 필요';
+  const snap = p.price_snapshot || {};
+  const dates = [snap.sp500_date, snap.nasdaq100_date];
+  const stamp = new Date(p.generated_at_utc);
+  if (!Number.isFinite(stamp.getTime()) || stamp > now ||
+      dates.some(d => !/^\d{4}-\d\d-\d\d$/.test(d) || d > expected.day) ||
+      dates[0] !== dates[1]) return '지수 기준일 또는 수집 시각 확인 필요';
+  if (p.score_status !== 'complete' || !Array.isArray(p.missing_items) || p.missing_items.length ||
+      !Number.isFinite(p.result?.total_score)) return '데이터 불완전 · 점수 확인 필요';
+  if (dates[0] === expected.day && latestSession(stamp)?.day === expected.day) return '';
+  if (dates[0] === expected.day) return '종가 확정 전 수집 · 확인 필요';
+  if (now < expected.due && dates[0] === latestSession(new Date(expected.due - 12*3600000))?.day)
+    return '수집 대기 · '+expected.day+' 종가 반영 예정';
+  return '갱신 지연 · '+expected.day+' 종가 미반영 · 이전 결과 표시 중';
+}
+// End US cash sessions
+
 function renderDataBanner(payload){
   const el = document.getElementById('data-banner');
   const msgs = [];
@@ -1081,6 +1120,8 @@ function renderDataBanner(payload){
       miss.map(k => `\n· ${esc(KEY_LABEL[k])} — 사유: ${esc(failReasonOf(payload, REASON_KEY[k]))}`).join('') +
       (payload.score_status ? '' : '\n(이 데이터는 이전 규칙이 만든 것이라 대체값이 섞여 있어요. 다음 자동 실행부터 새 규칙으로 갱신돼요.)'));
     const snap = payload.price_snapshot || {};
+    const delivery = deliveryStatus(payload);
+    if (delivery) msgs.push('<b>' + esc(delivery) + '</b>');
     const pAge = daysOld(snap.sp500_date);
     if (!Number.isFinite(snap.sp500_close) || pAge === null) msgs.push('<b>데이터 기준일 불명</b> — S&P500 종가/날짜가 없어요. 사유: ' + esc(failReasonOf(payload, 'price:sp500')));
     else if (pAge < 0 || pAge > PRICE_MAX_AGE_DAYS) msgs.push(`<b>오래된 데이터</b> — 데이터 기준일은 ${snap.sp500_date}(시장일)로 ${pAge}일 전이에요. 자동 갱신이 멈췄는지 확인하세요.`);
@@ -1113,7 +1154,7 @@ function setUpdatedBadge(payload){
   const label = document.getElementById('conn-label');
   if (!payload) {
     dot.style.background = getCss('--warn'); dot.style.boxShadow = `0 0 6px ${getCss('--warn')}`;
-    label.textContent = '데이터 없음 · 자동 갱신 데이터를 쓸 수 없어요'; return;
+    label.textContent = '데이터 조회 실패 · 자동 갱신 데이터를 쓸 수 없어요'; return;
   }
   const dq = payload.data_quality || {};
   const scoreMissing = unavailableKeys(payload);
@@ -1129,11 +1170,13 @@ function setUpdatedBadge(payload){
     if (!Number.isFinite(snapP[v])) return true;
     const age = daysOld(snapP[d]); return age === null || age < 0 || age > PRICE_MAX_AGE_DAYS;
   });
-  const issueCount = scoreMissing.length + macroIssues.length + priceIssues.length;
+  const delivery = deliveryStatus(payload);
+  const issueCount = scoreMissing.length + macroIssues.length + priceIssues.length + Number(!!delivery);
   dot.style.background = issueCount ? getCss('--warn') : getCss('--zone-4');
   dot.style.boxShadow = `0 0 6px ${dot.style.background}`;
-  const ts = payload.generated_at_utc ? new Date(payload.generated_at_utc).toLocaleString('ko-KR') : '시각 미상';
+  const ts = payload.generated_at_utc ? new Date(payload.generated_at_utc).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}) + ' KST' : '시각 미상';
   const parts = [];
+  if (delivery) parts.push(delivery);
   if (scoreMissing.length) parts.push(`점수 항목 조회 실패 ${scoreMissing.length}개 · 점수 산출 불가`);
   if (macroIssues.length) parts.push(`매크로 조회 실패/오래됨 ${macroIssues.length}개`);
   if (priceIssues.length) parts.push(`지수 가격 조회 실패/오래됨 ${priceIssues.length}개`);
@@ -1142,7 +1185,11 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-12-15.1';
+const APP_VERSION = '2026-12-19.1';
+// Recheck an open dashboard without resetting sliders or silently changing the data.
+setInterval(() => {
+  if (todayData) { setUpdatedBadge(todayData); renderDataBanner(todayData); }
+}, 60000);
 function fmtKst(iso){
   const t = new Date(iso); if (isNaN(t)) return '—';
   const p = new Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}).formatToParts(t)
