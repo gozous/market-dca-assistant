@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Fail-closed allowlist for inert docs/data artifacts crossing runner boundaries."""
 import argparse
+import csv
+import json
 import re
 import stat
 from pathlib import Path
@@ -67,11 +69,60 @@ def validate_data_artifact(data_dir):
     return sorted(names)
 
 
+def check_run_append(previous, incoming, outcome=None):
+    """Do not replace history with a truncated, reordered or rewritten artifact."""
+    def rows(root, name="history_oos_runs.csv"):
+        with (root / name).open(encoding="utf-8-sig", newline="") as f:
+            return list(csv.reader(f, strict=True))
+    old, new = rows(previous), rows(incoming)
+    if not old or new[:len(old)] != old or len(new) != len(old) + 1:
+        raise ValueError("Expected exactly one new run and all previous rows intact")
+    header, row = old[0], new[-1]
+    if len(row) != len(header) or len(set(header)) != len(header):
+        raise ValueError("Invalid run row or duplicate columns")
+    if outcome is None:
+        return
+    status = row[header.index("status")]
+    if outcome == "failure":
+        if status in {"recorded", "kept_existing"}:
+            # A later write failed after the compute runner logged success.
+            # Retain only the attempt identity and a fixed failure diagnostic.
+            safe = [v if k in {"run_utc", "date_utc", "rules_version"} else ""
+                    for k, v in zip(header, row)]
+            safe[header.index("status")] = "failed"
+            safe[header.index("note")] = "Computation failed after logging the run"
+            with (incoming / "history_oos_runs.csv").open("w", encoding="utf-8", newline="") as f:
+                csv.writer(f).writerows([*old, safe])
+        elif status != "failed":
+            raise ValueError("Unexpected status for failed computation")
+        return
+    if outcome != "success" or status not in {"recorded", "kept_existing"}:
+        raise ValueError("Expected successful run status")
+    before, after = (rows(root, "history_oos.csv") for root in (previous, incoming))
+    if not before or header != ["run_utc", *before[0], "status", "note"]:
+        raise ValueError("Unexpected official history schema")
+    expected = before + [row[1:-2]] if status == "recorded" else before
+    if after != expected or len(after) < 2:
+        raise ValueError("Unexpected change to official history")
+    latest = json.loads((incoming / "latest.json").read_bytes())
+    market_date = latest["price_snapshot"]["sp500_date"]
+    if (row[header.index("sp500_date")] != market_date
+            or after[-1][before[0].index("sp500_date")] != market_date
+            or row[header.index("run_utc")] != latest["generated_at_utc"]):
+        raise ValueError("Run and official history do not match snapshot session")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", required=True, type=Path)
+    parser.add_argument("--previous", type=Path)
+    parser.add_argument("--outcome", choices=("success", "failure"))
     args = parser.parse_args()
     names = validate_data_artifact(args.data_dir)
+    if args.previous:
+        if not args.outcome:
+            parser.error("--previous requires --outcome")
+        check_run_append(args.previous, args.data_dir, args.outcome)
     print(f"Validated {len(names)} inert data files.")
 
 

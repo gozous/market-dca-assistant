@@ -4,7 +4,8 @@ on:
   schedule:
     # 21:30 UTC = 미국 동부시간 장 마감(16:00 ET) 후 여유를 둔 시각.
     # 서머타임 여부에 따라 1시간 정도 오차가 있을 수 있음 — 필요시 조정.
-    - cron: "30 21 * * 1-5"   # 평일만
+    - cron: "30 21 * * 1-5"   # 06:30 KST
+    - cron: "17 23 * * 1-5"   # 08:17 KST, one catch-up opportunity
   workflow_dispatch: {}        # 수동 실행 버튼 (즉시 갱신용)
 
 # 같은 저장소의 데이터 기록 작업이 겹치지 않도록 직렬화한다.
@@ -23,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
+      mode: ${{ steps.plan.outputs.mode }}
       compute_outcome: ${{ steps.compute.outcome }}
       integrity_outcome: ${{ steps.integrity.outcome }}
     steps:
@@ -35,22 +37,31 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Check latest completed US session
+        id: plan
+        env:
+          PAGES_DEPLOY_EXPIRES_ON: ${{ vars.PAGES_DEPLOY_EXPIRES_ON }}
+        run: python3 scripts/market_clock.py
+
       - name: Install dependencies
+        if: steps.plan.outputs.mode == 'compute'
         run: pip install -r scripts/requirements.txt
 
       # 필수 데이터(S&P500 가격) 실패 시 실패 이력(history_oos_runs.csv)을 남긴다.
       # 이 job에는 contents:write 권한이 없으며, API 키는 계산 단계에만 전달된다.
       - name: Run daily score computation
         id: compute
+        if: steps.plan.outputs.mode == 'compute'
         continue-on-error: true
         env:
+          REQUIRE_LATEST_CLOSE: "1"
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python3 scripts/compute_daily.py
 
       # 기록 정합성 검사. 실패하더라도 실패 이력을 보존하기 위해 artifact 업로드까지 진행한다.
       - name: Check history integrity
         id: integrity
-        if: always()
+        if: always() && steps.plan.outputs.mode == 'compute' && steps.compute.outcome != 'skipped'
         continue-on-error: true
         run: |
           pip install pytest
@@ -58,7 +69,7 @@ jobs:
 
       # Transfer only inert data files. Never transfer .git, scripts, hooks, or the runner workspace.
       - name: Upload generated data for isolated commit
-        if: always()
+        if: always() && steps.plan.outputs.mode == 'compute' && steps.compute.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: daily-data
@@ -84,7 +95,7 @@ jobs:
   commit:
     # Run even when computation/test fails so its failure record can be committed.
     # This job uses a fresh runner; no third-party Python package or compute-job workspace is present.
-    if: ${{ always() && needs.compute.result != 'cancelled' && github.ref == 'refs/heads/main' }}
+    if: ${{ always() && needs.compute.outputs.mode == 'compute' && needs.compute.outputs.integrity_outcome == 'success' && (needs.compute.outputs.compute_outcome == 'success' || needs.compute.outputs.compute_outcome == 'failure') && needs.compute.result != 'cancelled' && github.ref == 'refs/heads/main' }}
     needs: compute
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -108,7 +119,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/validate_data_artifact.py --data-dir generated-data
+          python3 scripts/validate_data_artifact.py --data-dir generated-data --previous docs/data --outcome "${{ needs.compute.outputs.compute_outcome }}"
+          if [[ "${{ needs.compute.outputs.compute_outcome }}" == "failure" ]]; then
+            # A failed computation may append diagnostics only.
+            install -m 0644 generated-data/history_oos_runs.csv docs/data/history_oos_runs.csv
+            python3 scripts/validate_publication.py --data-dir docs/data
+            exit 0
+          fi
+          python3 scripts/check_snapshot.py generated-data/latest.json
           # Replace the full data directory so quarantined/archived files and auxiliary
           # diagnostics are preserved exactly; only allowlisted inert data files can enter.
           rm -rf docs/data
@@ -156,9 +174,34 @@ jobs:
           git -c core.hooksPath=/dev/null -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH_HEADER" push origin "HEAD:main"
 
   publish:
-    if: vars.PAGES_DEPLOY_ENABLED == 'true'
+    # If data was current, reconcile Pages without rerunning scoring or writing source.
+    if: >-
+      always() && !cancelled() && vars.PAGES_DEPLOY_ENABLED == 'true' &&
+      needs.compute.result == 'success' &&
+      (needs.commit.result == 'success' ||
+       (needs.compute.outputs.mode == 'verify' && needs.commit.result == 'skipped'))
     name: Publish validated static site
     needs: [compute, commit]
     uses: ./.github/workflows/publish-pages.yml
     secrets:
       PAGES_DEPLOY_TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}
+
+  summary:
+    if: always() && github.ref == 'refs/heads/main'
+    needs: [compute, commit, publish]
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: Record handoff and flag unexpected skips
+        env:
+          MODE: ${{ needs.compute.outputs.mode }}
+          COMPUTE: ${{ needs.compute.result }}
+          COMMIT: ${{ needs.commit.result }}
+          PUBLISH: ${{ needs.publish.result }}
+          ENABLED: ${{ vars.PAGES_DEPLOY_ENABLED }}
+        run: |
+          echo "Mode $MODE · compute $COMPUTE · commit $COMMIT · publish $PUBLISH" >> "$GITHUB_STEP_SUMMARY"
+          test "$COMPUTE" = success
+          if [[ "$MODE" != verify ]]; then test "$COMMIT" = success; fi
+          if [[ "$ENABLED" == true ]]; then test "$PUBLISH" = success; fi

@@ -1,11 +1,11 @@
 # PROJECT_STATE — Market DCA Assistant
 
-**Updated:** 2026-12-18  
+**Updated:** 2026-12-19
 **Project repository:** https://github.com/gozous/market-dca-assistant  
-**Verified source baseline:** `268ef199a143eea91fb66a985ed6982e7f02a85b`  
-**Preparation branch:** `security-migration-prep-refresh-20261216`  
+**Verified source baseline:** `64d01aabae11d0180f388fc36232c5de885afc28`
+**Preparation branch:** `improve/market-delivery-20261219`
 **Governance:** operating system 1.8.0 · project instructions 1.1.0  
-**Stage:** Staging publisher enabled and verified. Scheduled handoff and production cutover pending.
+**Stage:** Staging publisher enabled and verified. First staging handoff verified. Reliability changes under review. Production cutover pending.
 
 ## Goal
 
@@ -13,7 +13,7 @@ Protect the full source repository and development history while retaining a pub
 
 `https://gozous.github.io/market-dca-assistant/`
 
-The user approved the split-repository migration on 2026-12-15. The latest 2026-12-18 checkpoint below supersedes older status and access notes. The user created the staging repository on 2026-12-16; approved static assets have been copied there.
+The user approved the split-repository migration on 2026-12-15. The latest 2026-12-19 checkpoint below supersedes older status and access notes. The user created the staging repository on 2026-12-16; approved static assets have been copied there.
 
 ## Target architecture
 
@@ -58,7 +58,7 @@ The user approved the split-repository migration on 2026-12-15. The latest 2026-
 - [ ] Rename current repository to `market-dca-assistant-source` and make it private.
 - [ ] Rename validated staging repository to `market-dca-assistant`.
 - [x] Configure publishing. Staging-only credential, target and enable flag verified by a successful publish and a no-change rerun.
-- [ ] Verify the scheduled handoff and enable production publishing only after approved cutover and target revalidation.
+- [ ] Scheduled staging handoff verified on Dec 19. Enable production publishing only after approved cutover and target revalidation.
 - [ ] Validate final URL, data freshness, all tabs, and deployment automation.
 - [ ] Perform independent QA and final security review.
 - [ ] Record manual independent QA approval outside GitHub's required-review controls: GitHub Free personal accounts do not support protected branches/rulesets on private repositories; current `main` is unprotected. Upgrade to Pro only if enforceable private-branch review gates are required.
@@ -87,7 +87,7 @@ GitHub Settings was accessible through an authenticated browser. Only staging pu
 
 ## Next action
 
-Check the next scheduled daily run, including the publisher and Pages build. Preserve the current production URL. Obtain independent review of the metadata guard and fixture exceptions and verify recovery and explicit cutover approval before any rename or visibility change.
+Review the delivery changes and observe five consecutive US sessions after activation. Preserve the current production URL. Obtain independent review of the metadata guard and fixture exceptions and verify recovery and explicit cutover approval before any rename or visibility change.
 
 ## 2026-12-16 staging evidence
 
@@ -297,3 +297,13 @@ Codex's review of `fb47e1d...` confirmed three remaining findings: the original 
 - Live staging and the existing site both showed market date 2026-12-17, generation 2026-12-18 09:54 KST. Staging displayed score 31.8, two index charts, macro indicators and 34 official market days. No observed console warnings or errors during this check. No manual daily calculation or production cutover occurred.
 - [History scan](https://github.com/gozous/market-dca-assistant/actions/runs/50236021012) found four matches. Inspection of the exact historical lines verified a single deterministic repeated hexadecimal sequence in negative test fixtures. Commit `3bd4416` adds four exact commit/path/rule/line fingerprints. Future commits and all paths remain scanned. [Full rescan](https://github.com/gozous/market-dca-assistant/actions/runs/50236305795) of 349 commits passed on `268ef19`. This is scanner evidence within its configured coverage.
 - **20/26 complete. SELF-REVIEW only for these changes.** Independent security review and the scheduled daily handoff remain open. For recovery, disable the publisher flag before restoring staging from `3057a7cdcd4e1481a5a0ff0768b4fd66f5c994bd` via a forward commit if required. No history rewrite. Recheck scope and owner approval before any repository rename or cutover.
+
+
+## 2026-12-19 — Staging handoff and reliability review
+
+- [Scheduled run 124](https://github.com/gozous/market-dca-assistant/actions/runs/50420798296) on 1613be1 passed compute, commit and publish. The first compute log was 09:49:05 KST, 199 minutes past the primary slot. The time between scheduler creation and runner allocation is unknown. Source 64d01aa and target a52ae12 matched on all seven blobs. [Pages 6](https://github.com/gozous/market-dca-assistant-pages-staging/actions/runs/50420952487) passed. Live staging showed market date Dec 18, generated Dec 19 at 09:49:22 KST, complete with no missing items. This evidence predates the changes below.
+- Proposed on the preparation branch only. Keep 06:30 KST and add one 08:17 KST opportunity Tuesday–Saturday. Both use the same scheduler and can be delayed or missed. A complete current session skips calculation and the source commit. Publication still reconciles the approved target and verifies live bytes, with no new target commit if unchanged. A manual dispatch still recomputes. No external scheduler or notification service.
+- The completed session is based on the [NYSE calendar](https://www.nyse.com/trade/hours-calendars), including early closes through 2028. Update scripts/market_clock.py and the embedded copy in docs/index.html for unusual closures or new years. Unsupported years block publication. A failed calculation may append one diagnostic row only. Retain the existing official series and snapshot. If both slots are missed, a loaded dashboard can indicate a delay but cannot establish runner failure. Reload to fetch new values.
+- For triage inspect Daily Score Update summaries and the publisher logs. Check the market date, absence of missing items, source and target SHAs and seven live hashes. On mismatch distinguish source failure, Pages deployment delay and stale CDN content. Verification times out after bounded retries and does not undo a push. Preserve the existing recovery procedure and current production URL.
+- Optional PAGES_DEPLOY_EXPIRES_ON is a non-secret ISO date for a 14-day advance warning. Without an exact date, begin review reminders on 2027-02-15. This is a review date only. No credential inspection, renewal, target change, rename, visibility change or independent approval. Keep GitHub App evaluation deferred.
+- SELF-REVIEW. Local checks covered 25 unit tests, five isolated compute scenarios, YAML and shell syntax, source validation and a local Git target. Browser test included for CI. Independent review remains BLOCKED. Review scheduled failure and write boundaries, existing metadata guard and scan exceptions before merge. After activation record five actual sessions including primary/catch-up timing, expected close, publish and live verification. Do not count simulated cases as live observation. Cutover remains separately gated.
