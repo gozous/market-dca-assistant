@@ -2,10 +2,10 @@
 
 **Updated:** 2026-12-19
 **Project repository:** https://github.com/gozous/market-dca-assistant  
-**Verified source baseline:** `64d01aabae11d0180f388fc36232c5de885afc28`
-**Preparation branch:** `improve/market-delivery-20261219`
+**Verified source baseline:** `f09b3569cf24fa8242cf1c5831bfbf652ef1bcc0`
+**Preparation branch:** `fix/market-score-delivery-20261219`
 **Governance:** operating system 1.8.0 · project instructions 1.1.0  
-**Stage:** Staging publisher enabled and verified. First staging handoff verified. Reliability changes under review. Production cutover pending.
+**Stage:** Staging publisher enabled and verified. First staging handoff verified. PR #4 merged. Follow-up validation fixes prepared for review. Production cutover pending.
 
 ## Goal
 
@@ -307,3 +307,12 @@ Codex's review of `fb47e1d...` confirmed three remaining findings: the original 
 - For triage inspect Daily Score Update summaries and the publisher logs. Check the market date, absence of missing items, source and target SHAs and seven live hashes. On mismatch distinguish source failure, Pages deployment delay and stale CDN content. Verification times out after bounded retries and does not undo a push. Preserve the existing recovery procedure and current production URL.
 - Optional PAGES_DEPLOY_EXPIRES_ON is a non-secret ISO date for a 14-day advance warning. Without an exact date, begin review reminders on 2027-02-15. This is a review date only. No credential inspection, renewal, target change, rename, visibility change or independent approval. Keep GitHub App evaluation deferred.
 - SELF-REVIEW. Local checks covered 25 unit tests, five isolated compute scenarios, YAML and shell syntax, source validation and a local Git target. Browser test included for CI. Independent review remains BLOCKED. Review scheduled failure and write boundaries, existing metadata guard and scan exceptions before merge. After activation record five actual sessions including primary/catch-up timing, expected close, publish and live verification. Do not count simulated cases as live observation. Cutover remains separately gated.
+
+
+## 2026-12-19 — Score validation and delivery follow-up
+
+- [PR #4](https://github.com/gozous/market-dca-assistant/pull/4) merged at 19:14 KST. [Publisher](https://github.com/gozous/market-dca-assistant/actions/runs/50475009891) verified all seven live files on staging commit 013f38d. [Pages](https://github.com/gozous/market-dca-assistant-pages-staging/actions/runs/50475030871) passed. This was a push. The earlier scheduled run preceded PR #4. Neither counts towards the next five completed sessions.
+- Preserve the scoring engine, investment rules and historical files. The snapshot guard checks input domains and replays unrounded inputs through the existing engine. Scores range from 0 to 100 and reference allocations from 0 to 300 percent. Compare against the matching successful attempt by generation timestamp. Keep the first official record when a later attempt covers the same session.
+- Allow empty VIX and HY percentile fields only with explicit unavailable markers. Essential score inputs remain mandatory. Scheduled runs select main after admission to the concurrency group. Compute and commit use one pinned revision and still reject intervening writes. Manual runs keep the triggering revision.
+- Dashboard 2026-12-19.2 suppresses action guidance while awaiting current data, during delays and on incomplete trend data. Display the last S&P 500 cross-check separately from the market date. Use one rounded fear/greed display band and the engine's unrounded 80 threshold for warnings.
+- Local self-review on the preparation branch covered 36 standard-library tests including replay of 35 market days, optional history field checks, Node syntax and workflow parsing. Confirm Chrome, history integrity, artifact transfer and independent review on the PR before acceptance. No new destinations or access changes. Production cutover and security sign-off remain pending. For rollback revert the change via a reviewed forward commit. Do not rewrite history.

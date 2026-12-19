@@ -395,7 +395,7 @@
     <div class="notice" style="font-size:12px; line-height:1.8; color:var(--text-dim);">
       1) 주의·경계 구간(<span id="limits-th"></span>)과 대응 계획의 행동은 이 프로그램을 쓰는 분의 원칙에 맞춰 정한 기본값이고, 과거 검증을 거치지 않았어요.<br>
       2) 조정장 판정·신용 불안 판정의 과거 검증은 큰 하락 4번뿐이라 앞으로도 같다는 보장이 없어요. 현금 이자 0%, 거래비용·세금 제외, 과거 경제지표는 발표 당시 값이 아니라 나중에 수정된 값이에요. 규칙은 매주 첫 거래일 종가로 판정해 다음 거래일에 집행하는 방식으로 검증했어요(화면은 매일 상태를 보여줘요).<br>
-      3) 이 프로그램은 뉴스, 연준 금리 전망, 실적·이벤트 일정을 읽지 못해요. 값이 5일 넘게 오래됐거나 없으면 판단하지 않아요.<br>
+      3) 이 프로그램은 뉴스, 연준 금리 전망, 실적·이벤트 일정을 읽지 못해요. 최신 거래일의 종가와 점수, 추세 자료를 확인할 수 없으면 현재 상황에 대한 판단을 보류해요.<br>
       4) 미래를 예측하는 것이 아니라 지금 상태를 정리한 AI 참고 자료이고 투자자문이 아니에요. 큰 결정은 자격 있는 전문가와 상의하세요.
     </div>
   </div>
@@ -486,7 +486,7 @@
   <div id="glossary"><div style="font-weight:600; font-size:14px;">용어집 — 뉴스에서 자주 보는 말</div><dl id="glossary-body"></dl></div>
 
   <footer>
-    <b>데이터 출처</b> — 주가·환율·달러지수·VIX는 Yahoo Finance(yfinance 라이브러리), 국채 금리·Baa 회사채 스프레드·하이일드 스프레드·필라델피아 연은 지수는 FRED(세인트루이스 연은), CAPE는 Robert Shiller 교수 데이터, 공포·탐욕 지수는 CNN입니다. 각 카드에도 출처와 링크가 있어요. 평일 21:30 UTC(한국 06:30)에 자동으로 수집해요. CNN과 Yahoo는 공식 API가 아니라 바뀌거나 막힐 수 있어요.<br>
+    <b>데이터 출처</b> — 주가·환율·달러지수·VIX는 Yahoo Finance(yfinance 라이브러리), 국채 금리·Baa 회사채 스프레드·하이일드 스프레드·필라델피아 연은 지수는 FRED(세인트루이스 연은), CAPE는 Robert Shiller 교수 데이터, 공포·탐욕 지수는 CNN입니다. 각 카드에도 출처와 링크가 있어요. 한국시간 화~토요일 06:30에 수집하고 08:17에 다시 확인해요. 예약 실행은 지연될 수 있어요. CNN과 Yahoo는 공식 API가 아니라 바뀌거나 막힐 수 있어요.<br>
     가격·매크로 카드는 조회에 실패하면 ‘조회 실패’로 표시합니다. 점수 계산에 쓰는 지표(CAPE, 공포탐욕, Baa 신용 스프레드, 필라델피아 연은 지수)가 하나라도 조회에 실패하거나 마지막 관측일이 허용 지연(CAPE 3개월, 필라델피아 연은 2개월, 신용 스프레드 7일, 공포탐욕 2일, 주가 5일)을 넘어 오래되거나, S&P 500 종가가 Yahoo와 FRED에서 0.2% 넘게 어긋나면 중립값이나 추정값으로 메우지 않고, 종합 점수와 참고 매수 비중을 ‘산출 불가’로 표시합니다. 이때는 화면 위 경고와 해당 카드에 실패 사유가 붙습니다. 값 옆 날짜는 해당 데이터의 마지막 관측일입니다.<br>
     슬라이더를 움직이면 Score Engine 로직에 따라 점수·매수 비중이 재계산됩니다. 매크로 스냅샷은 참고용이며 투자 조언이 아닙니다.
   </footer>
@@ -772,7 +772,12 @@ function judgeCredit(baaPct, hy, hyPct, hyOk, hyTrend = ''){
 }
 
 /* ── 나머지 지표(낙폭·밸류·주식 vs 국채·심리)도 같은 형식: 무엇을 재나 / 지금 값 / 계획 ── */
-function fgBand(v){ return v <= 20 ? '극단적 공포' : v <= 40 ? '공포' : v <= 60 ? '보통' : v <= 80 ? '탐욕' : '극단적 탐욕'; }
+// Display bands use the displayed integer. Risk warnings use the unrounded input.
+function fgBand(v){
+  const n = Math.round(v);
+  return n <= 24 ? '극단적 공포' : n <= 44 ? '공포' : n <= 55 ? '중립' : n <= 75 ? '탐욕' : '극단적 탐욕';
+}
+const FG_WARNING = 80;
 function judgeSp(r2){
   const close = Number(r2.close), sma = Number(r2.sma200), dd = Number(r2.drawdown_pct), hi = Number(r2.high);
   if (![close, sma, dd].every(Number.isFinite)) return null;
@@ -855,9 +860,9 @@ function renderMacroSnapshot(payload){
   const vixEl = document.getElementById('vix-val');
   const vixItem = macro && macro.vix;
   const result = macroItemText(vixItem, '', 2, MACRO_MAX_AGE_DAYS.vix);
-  // 점수 입력으로 쓰인 값이 있으면 그것을, 없으면 화면용 관측값을 경고 판정에 쓴다.
+  // 엔진의 경고 판단에는 유효한 입력값만 사용한다.
   currentVix = (payload && payload.inputs && Number.isFinite(payload.inputs.vix)) ? payload.inputs.vix
-             : (vixItem && Number.isFinite(vixItem.value)) ? vixItem.value : null;
+             : null;
   if (vixItem && Number.isFinite(vixItem.value)) {
     vixEl.textContent = result.text; vixEl.title = result.title;
     vixEl.style.color = result.stale ? getCss('--warn') : '';
@@ -979,6 +984,8 @@ function macroAction(card, macro){
 function renderMacroStrategy(payload){
   const box = document.getElementById('macro-strategy');
   if (!box) return;
+  const hold = guidanceHold(payload);
+  if (hold) { box.textContent = hold; return; }
   const macro = (payload && payload.price_snapshot && payload.price_snapshot.macro) || null;
   if (!macro) { box.className = ''; box.innerHTML = '<div class="hd">대응 참고 (종합)</div>매크로 데이터가 없어서 대응 참고를 표시하지 않아요.'; return; }
   /* ① 시장 상황과 같은 기준·같은 계산(marketRead)을 쓴다. 매크로 항목(VIX·금리·달러·신용)의 단계는 ①과 항상 같다. */
@@ -1007,6 +1014,7 @@ function renderMacroStrategy(payload){
     `\n<div class="fine">비중 조정 기준은 ① 탭의 ‘대응 계획’을 따르고, 단일 지표나 뉴스로 매수·매도 시점을 바꾸지 않는 것을 원칙으로 합니다. 이 안내는 일반적으로 쓰이는 해석과 점검 항목일 뿐, 이 대시보드가 검증한 전략이나 투자 조언이 아니에요.</div>`;
 }
 function renderMacroExtras(payload){
+  const hold = guidanceHold(payload);
   const macro = (payload && payload.price_snapshot && payload.price_snapshot.macro) || null;
   MACRO_CARDS.forEach(card => {
     const item = macro && macro[card.key];
@@ -1022,7 +1030,7 @@ function renderMacroExtras(payload){
       note.textContent = macroNote(card, macro, payload);
       let act = document.getElementById(`${card.id}-act`);
       if (!act) { act = document.createElement('div'); act.id = `${card.id}-act`; note.insertAdjacentElement('afterend', act); }
-      const a = macroAction(card, macro);
+      const a = hold ? null : macroAction(card, macro);
       act.className = a ? ('macro-act' + (a.warn ? ' warn' : '')) : '';
       act.innerHTML = a ? a.text : '';
     }
@@ -1107,6 +1115,26 @@ function deliveryStatus(p, now=new Date()){
 }
 // End US cash sessions
 
+function guidanceHold(p){
+  if (!p) return '데이터를 불러올 수 없어 판단을 보류합니다.';
+  const status = deliveryStatus(p);
+  if (status || unavailableKeys(p).length) return '최신 종가와 점수 확인 전까지 판단을 보류합니다.';
+  const r = p.reduction_signals?.R2;
+  if (typeof r?.on !== 'boolean' || ![r.close, r.high, r.sma200].every(v => Number.isFinite(v) && v > 0)
+      || !Number.isFinite(r.drawdown_pct)) return '추세 자료가 불완전해 판단을 보류합니다.';
+  return '';
+}
+
+function crosscheckLabel(p){
+  const date = p.price_crosscheck?.last_checked_date;
+  const session = p.price_snapshot?.sp500_date;
+  if (!/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(Date.parse(date)) ||
+      new Date(date).toISOString().slice(0, 10) !== date || !session || date > session ||
+      !Number.isInteger(p.price_crosscheck.checked) || p.price_crosscheck.checked < 3)
+    return 'S&P 500 교차 검증일 확인 불가';
+  return 'S&P 500 교차 검증 ' + date + (date === session ? ' 완료' : '까지 · 최신 종가 대조 대기');
+}
+
 function renderDataBanner(payload){
   const el = document.getElementById('data-banner');
   const msgs = [];
@@ -1171,12 +1199,14 @@ function setUpdatedBadge(payload){
     const age = daysOld(snapP[d]); return age === null || age < 0 || age > PRICE_MAX_AGE_DAYS;
   });
   const delivery = deliveryStatus(payload);
-  const issueCount = scoreMissing.length + macroIssues.length + priceIssues.length + Number(!!delivery);
+  const hyMissing = !Number.isFinite(payload.inputs?.hy_3y_percentile);
+  const issueCount = scoreMissing.length + macroIssues.length + priceIssues.length + Number(!!delivery) + Number(hyMissing);
   dot.style.background = issueCount ? getCss('--warn') : getCss('--zone-4');
   dot.style.boxShadow = `0 0 6px ${dot.style.background}`;
   const ts = payload.generated_at_utc ? new Date(payload.generated_at_utc).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}) + ' KST' : '시각 미상';
   const parts = [];
   if (delivery) parts.push(delivery);
+  if (hyMissing) parts.push('참고용 하이일드 백분위 없음');
   if (scoreMissing.length) parts.push(`점수 항목 조회 실패 ${scoreMissing.length}개 · 점수 산출 불가`);
   if (macroIssues.length) parts.push(`매크로 조회 실패/오래됨 ${macroIssues.length}개`);
   if (priceIssues.length) parts.push(`지수 가격 조회 실패/오래됨 ${priceIssues.length}개`);
@@ -1185,11 +1215,21 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-12-19.1';
+const APP_VERSION = '2026-12-19.2';
 // Recheck an open dashboard without resetting sliders or silently changing the data.
-setInterval(() => {
-  if (todayData) { setUpdatedBadge(todayData); renderDataBanner(todayData); }
-}, 60000);
+function refreshDelivery(){
+  if (!todayData) return;
+  setUpdatedBadge(todayData);
+  renderDataBanner(todayData);
+  const hold = guidanceHold(todayData);
+  if (hold !== lastGuidanceHold) {
+    lastGuidanceHold = hold;
+    renderReduction(); renderMarket(); renderPlan(); renderSummary(); renderMacroExtras(todayData);
+  }
+}
+let lastGuidanceHold = '';
+setInterval(refreshDelivery, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDelivery(); });
 function fmtKst(iso){
   const t = new Date(iso); if (isNaN(t)) return '—';
   const p = new Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}).formatToParts(t)
@@ -1201,7 +1241,7 @@ function renderVersion(){
   const rules = todayData ? (todayData.rules_version || '이전 규칙(v1) 형식') : '데이터 없음';
   const gen = (todayData && todayData.generated_at_utc) ? fmtKst(todayData.generated_at_utc) : '—';
   const mk = (todayData && todayData.price_snapshot && todayData.price_snapshot.sp500_date) || '—';
-  el.textContent = `화면 v${APP_VERSION} · 점수 규칙 ${rules} · 데이터 생성 ${gen} · 시장일 ${mk}`;
+  el.textContent = `화면 v${APP_VERSION} · 점수 규칙 ${rules} · 데이터 생성 ${gen} · 시장일 ${mk}` + (todayData ? ' · ' + crosscheckLabel(todayData) : '');
 }
 
 async function loadTodayData(){
@@ -1235,12 +1275,11 @@ function localCompute(inputs){
   const rawTotal = pTech+pVal+pFear+pRate+pMacro;
   const maxPossible = 90; // flow(10점) 제외
   const total = rawTotal / maxPossible * 100;
-  const fgLabelKr = fgBand(fg);
   const risks=[];
   const gone = new Set(inputs.__missing || []);   // 조회 실패 항목(표시용 자리값이 들어 있으므로 판정에서 뺀다)
   if(!gone.has('cape_percentile') && cape>=TH.PCT2) risks.push('CAPE 역사 고평가권');
   if(Number.isFinite(inputs.vix) && judgeVix(inputs.vix).level === 's2') risks.push('VIX 과열');
-  if(!gone.has('fear_greed') && Number.isFinite(fg) && fgBand(fg) === '극단적 탐욕') risks.push('Extreme Greed 국면');
+  if(!gone.has('fear_greed') && Number.isFinite(fg) && fg >= FG_WARNING) risks.push('Extreme Greed 국면');
   if(!gone.has('credit_spread_percentile') && spread>=TH.PCT2) risks.push('신용 스프레드 역사적 확대');
   const f1 = v => Number(v).toFixed(1);
   // ---- 항목별 보조 설명(점수식은 그대로, 설명 문구만 상세화) ----
@@ -1258,11 +1297,11 @@ function localCompute(inputs){
     `CAPE(Shiller PE)의 백분위가 ${Math.round(cape)}예요. CAPE는 주가를 물가 반영 10년 평균 이익으로 나눈 값이라 클수록 비싸다는 뜻이에요. 백분위 ${Math.round(cape)}는 최근 30년 월별 값을 줄 세웠을 때 약 ${Math.round(cape)}%가 지금보다 낮거나 같았다는 뜻이고, ${valLabel}이에요.\n` +
     `점수 ${f1(pVal)}/20 · 싸면 점수가 높아요(백분위 0이면 20점, 100이면 0점).\n§` +
     `${cape>=90 ? '고평가권 경고 기준(90) 이상이에요. ' : ''}비싸다고 곧 하락한다는 뜻은 아니고, 장기 기대수익을 가늠하는 참고 지표예요.`;
-  const fgState = fg<=24?'극단적 공포':fg<=44?'공포':fg<=55?'중립':fg<=75?'탐욕':'극단적 탐욕';
+  const fgState = fgBand(fg);
   const fearText =
     `CNN Fear & Greed Index가 ${Math.round(fg)}점으로 '${fgState}'예요(CNN 기준: 0~24 극단적 공포 · 25~44 공포 · 45~55 중립 · 56~75 탐욕 · 76~100 극단적 탐욕).\n` +
     `점수 ${f1(pFear)}/20 · 공포일수록 점수가 높아요(지수 20 이하 20점 ~ 100 0점, 사이는 직선).\n§남들이 겁먹고 팔 때 가격이 싸졌을 가능성이 있다고 보는 역발상이에요.\n` +
-    `${fg>=80 ? '과열(탐욕 80 이상) 경고 기준에 해당해요. ' : ''}CNN에서 값을 받지 못하면 VIX로 추정하거나 중립값으로 채우지 않아요. 이 항목을 "조회 실패"로 표시하고 종합 점수도 계산하지 않아요.`;
+    `${fg>=FG_WARNING ? '과열(탐욕 80 이상) 경고 기준에 해당해요. ' : ''}CNN에서 값을 받지 못하면 VIX로 추정하거나 중립값으로 채우지 않아요. 이 항목을 "조회 실패"로 표시하고 종합 점수도 계산하지 않아요.`;
   const rateLabel = spread<30 ? '안정적인 편' : spread<60 ? '보통 수준' : spread<80 ? '다소 불안한 편' : '불안한 편';
   const rateText =
     `회사채 신용 스프레드의 백분위가 ${Math.round(spread)}예요. 여기서는 무디스 Baa 등급(투자등급 중 가장 낮은 단계) 회사채 금리가 미국 10년 국채 금리보다 얼마나 더 높은지(BAA10Y)를 써요. 커질수록(스프레드 확대) 투자자들이 위험을 크게 본다는 뜻이에요. 백분위 ${Math.round(spread)}는 1986년 이후 매일 값을 줄 세웠을 때 약 ${Math.round(spread)}%가 지금보다 낮거나 같았다는 뜻이고, 신용시장은 ${rateLabel}이에요. 하이일드(HY)가 아니라 투자등급 채권 지표이고, HY는 FRED가 3년치만 제공해서 아래에 참고로 같이 보여줘요.\n` +
@@ -1343,11 +1382,13 @@ function applyResult(data, dd, missingKeys){
 
   }
   const banner=document.getElementById('risk-banner');
-  const skipped = unavailable ? `<li class="none-msg">조회에 실패한 항목(${esc(miss.map(k => KEY_LABEL[k]).join(', '))})은 경고를 판단하지 못했어요.</li>` : '';
+  const noVix = !Number.isFinite(currentVix);
+  const skipped = (noVix ? '<li class="none-msg">VIX 자료가 없어 과열 여부를 확인할 수 없어요.</li>' : '') +
+    (unavailable ? `<li class="none-msg">조회에 실패한 항목(${esc(miss.map(k => KEY_LABEL[k]).join(', '))})은 경고를 판단하지 못했어요.</li>` : '');
   if(data.risk_warnings.length){
     banner.classList.remove('none');
     document.getElementById('risk-list').innerHTML = data.risk_warnings.map(r=>`<li>${r}</li>`).join('') + skipped;
-  } else if (unavailable) {
+  } else if (unavailable || noVix) {
     banner.classList.remove('none');
     document.getElementById('risk-list').innerHTML = `<li class="none-msg">조회된 항목에서는 해당되는 경고가 없어요.</li>` + skipped;
   } else {
@@ -1591,6 +1632,7 @@ function resetToTodayData(){
   loadTodayData().then(afterLoad);
 }
 function afterLoad(){
+  lastGuidanceHold = guidanceHold(todayData);
   renderVersion();
   renderReduction();
   renderMarket(); renderPlan(); renderSummary();
@@ -1743,6 +1785,8 @@ function renderReduction(){
   const grid = document.getElementById('reduce-grid'); if (!grid) return;
   const sig = todayData && todayData.reduction_signals;
   const intro = document.getElementById('reduce-intro'), foot = document.getElementById('reduce-foot');
+  const hold = guidanceHold(todayData);
+  if (hold) { intro.textContent = hold; grid.innerHTML = ''; foot.textContent = ''; return; }
   if (!sig) {
     intro.textContent = '비중 축소 판정을 계산한 데이터가 없어요. 다음 자동 실행 후 다시 확인하세요.'; grid.innerHTML = ''; foot.textContent = ''; return;
   }
@@ -1875,6 +1919,8 @@ function renderMarket(){
   const lt = document.getElementById('limits-th');
   if (lt) lt.textContent = `낙폭 ${TH.DD1}%·${TH.DD2}%, VIX ${TH.VIX1}·${TH.VIX2}, 10년물 ${TH.RATE_LVL}% 이상 또는 20거래일 +${TH.RATE_CH1}·+${TH.RATE_CH2}%p, 달러지수 20거래일 +${TH.DXY1}%·+${TH.DXY2}%, 백분위 ${TH.PCT1}·${TH.PCT2}`;
   const el = document.getElementById('mkt-body'); if (!el) return;
+  const hold = guidanceHold(todayData);
+  if (hold) { el.textContent = hold; return; }
   const m = marketRead(todayData);
   if (!m) { el.textContent = '시장 데이터를 불러오지 못했어요. 다음 자동 실행 후 다시 확인하세요.'; return; }
   const lab = {s0: '해당 없음', s1: '주의', s2: '경계', si: '참고', sn: '판단 불가'};
@@ -1895,6 +1941,8 @@ const PLAN_ROWS = {
 };
 function renderPlan(){
   const el = document.getElementById('plan-body'); if (!el) return;
+  const hold = guidanceHold(todayData);
+  if (hold) { el.textContent = hold; return; }
   const st = planState();
   if (!st) { el.textContent = '시장 데이터가 없어 대응 계획을 표시하지 않아요.'; return; }
   const {r2, okR2, cur, f0, trig} = st;
@@ -1915,6 +1963,8 @@ function renderPlan(){
 }
 function renderSummary(){
   const el = document.getElementById('sum-body'); if (!el) return;
+  const hold = guidanceHold(todayData);
+  if (hold) { el.textContent = hold; return; }
   const st = planState();
   if (!st) { el.textContent = '시장 데이터가 없어 요약을 표시하지 않아요. 다음 자동 실행 후 다시 확인하세요.'; return; }
   const {m, r2, okR2, cur, f0, trig} = st;

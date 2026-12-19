@@ -10,7 +10,7 @@ import pytest
 
 DATA = Path(__file__).resolve().parent.parent / "docs" / "data"
 ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-# 값이 항상 있어야 하는 열(net_flow_index는 점수에서 제외된 항목이라 비어 있는 것이 정상이다)
+# 필수 열. VIX와 하이일드는 누락 표시가 있는 경우에만 빈칸을 허용한다.
 REQUIRED = ["date_utc", "rules_version", "sp500_date", "sp500_close", "nasdaq100_close", "total_score", "buy_pct",
             "drawdown_pct", "cape_percentile", "fear_greed", "credit_spread_percentile", "hy_3y_percentile", "ism", "vix"]
 DQ_COLS = ["dq_drawdown_pct", "dq_cape_percentile", "dq_fear_greed", "dq_credit_spread_percentile",
@@ -27,7 +27,12 @@ def official_violations(df):
     if miss:
         return [f"열 없음: {miss}"]
     for c in REQUIRED + DQ_COLS:
-        if df[c].isna().any() or (df[c].astype(str).str.strip() == "").any():
+        empty = df[c].isna() | df[c].astype(str).str.strip().eq("")
+        if c in ("hy_3y_percentile", "vix"):
+            marker = "reference_unavailable" if c == "hy_3y_percentile" else "unavailable"
+            if (empty != df["dq_" + c].eq(marker)).any():
+                v.append(f"선택 열 {c}의 누락 표시 불일치")
+        elif empty.any():
             v.append(f"필수 열 {c}에 빈 값")
     bad = _bad_dates(df["date_utc"]) + _bad_dates(df["sp500_date"])
     if bad:
@@ -122,3 +127,12 @@ def test_runs_allow_same_day_duplicates_but_not_duplicate_runs(runs):
     assert runs_violations(ok) == []                   # 하루에 여러 번 실행은 정상
     dup = pd.concat([r, r.tail(1)], ignore_index=True)
     assert "run_utc 중복(같은 실행이 두 번 기록됨)" in runs_violations(dup)
+
+
+@pytest.mark.parametrize("key,marker", [("vix", "unavailable"), ("hy_3y_percentile", "reference_unavailable")])
+def test_optional_value_requires_explicit_marker(good, key, marker):
+    sample = good.copy()
+    sample.loc[0, key] = pd.NA
+    assert official_violations(sample)
+    sample.loc[0, "dq_" + key] = marker
+    assert official_violations(sample) == []
