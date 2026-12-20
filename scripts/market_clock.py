@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from score_engine import compute_score
+from scripts import price_crosscheck, reduction_signals
 
 NY = ZoneInfo("America/New_York")
 UTC = timezone.utc
@@ -24,15 +25,50 @@ HOLIDAYS = {
 EARLY = "2026-11-27 2026-12-24 2027-11-26 2028-07-03 2028-11-24"
 
 
+def trading_day(day):
+    closed = HOLIDAYS.get(str(day.year))
+    if closed is None:
+        raise ValueError("NYSE calendar needs renewal")
+    return day.weekday() < 5 and day.isoformat()[5:] not in closed.split()
+
+
+def evidence_issue(payload):
+    if not isinstance(payload, dict):
+        return "invalid evidence payload"
+    issue = reduction_signals.evidence_issue(payload)
+    if issue:
+        return issue
+    prices = payload["price_snapshot"]
+    try:
+        day = date.fromisoformat(prices["sp500_date"])
+        if day.isoformat() != prices["sp500_date"] or not trading_day(day):
+            return "invalid exchange session"
+        sessions = []
+        while len(sessions) < price_crosscheck.WINDOW:
+            if trading_day(day):
+                sessions.append(day.isoformat())
+            day -= timedelta(days=1)
+    except (KeyError, ValueError, TypeError):
+        return "unverified exchange calendar"
+    series = prices.get("sp500_series")
+    if (not isinstance(series, list) or not series or type(series[-1]) not in (float, int)
+            or not math.isfinite(series[-1]) or abs(series[-1] - prices["sp500_close"]) > 0.000050001):
+        return "chart close inconsistent with snapshot"
+    return price_crosscheck.evidence_issue(payload.get("price_crosscheck"), sessions[::-1], series)
+
+
+def require_evidence(payload):
+    issue = evidence_issue(payload)
+    if issue:
+        raise ValueError(issue)
+
+
 def latest_close(now):
     if now.tzinfo is None:
         raise ValueError("timezone required")
     day = now.astimezone(NY).date()
     while True:
-        closed = HOLIDAYS.get(str(day.year))
-        if closed is None:
-            raise ValueError("NYSE calendar needs renewal")
-        if day.weekday() < 5 and day.isoformat()[5:] not in closed.split():
+        if trading_day(day):
             hour = 13 if day.isoformat() in EARLY.split() else 16
             close = datetime.combine(day, time(hour), NY)
             if now >= close:
@@ -58,7 +94,7 @@ def snapshot_issue(payload, now):
         return "invalid generation timestamp"
     if payload.get("score_status") != "complete" or payload.get("missing_items") != []:
         return "incomplete score"
-    return score_issue(payload)
+    return score_issue(payload) or evidence_issue(payload)
 
 
 def score_issue(payload):

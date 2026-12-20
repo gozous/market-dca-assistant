@@ -4,6 +4,13 @@ on:
   pull_request:
     paths:
       - "scripts/market_clock.py"
+      - "scripts/price_crosscheck.py"
+      - "scripts/reduction_signals.py"
+      - "scripts/data_sources.py"
+      - "scripts/buy_signal_validation.py"
+      - "scripts/sell_rule_validation.py"
+      - "backtest/data.py"
+      - "tests/test_market_integrity.py"
       - "scripts/check_snapshot.py"
       - "scripts/verify_pages.py"
       - "scripts/compute_daily.py"
@@ -23,6 +30,13 @@ on:
     branches: [main]
     paths:
       - "scripts/market_clock.py"
+      - "scripts/price_crosscheck.py"
+      - "scripts/reduction_signals.py"
+      - "scripts/data_sources.py"
+      - "scripts/buy_signal_validation.py"
+      - "scripts/sell_rule_validation.py"
+      - "backtest/data.py"
+      - "tests/test_market_integrity.py"
       - "scripts/check_snapshot.py"
       - "scripts/verify_pages.py"
       - "scripts/compute_daily.py"
@@ -121,7 +135,7 @@ jobs:
           python-version: "3.12"
       - run: |
           python3 -m pip install -r scripts/requirements.txt pytest
-          python3 -m pytest tests/test_history_integrity.py -q
+          python3 -m pytest tests/test_history_integrity.py tests/test_market_integrity.py tests/test_backtest.py tests/test_reduction_signals.py tests/test_price_crosscheck.py -q
 
   artifact-upload:
     runs-on: ubuntu-latest

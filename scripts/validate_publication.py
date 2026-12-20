@@ -4,6 +4,11 @@ import argparse, csv, json, math, re
 from datetime import date, datetime
 from pathlib import Path
 
+if __package__:
+    from .market_clock import require_evidence
+else:
+    from market_clock import require_evidence
+
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FRED_API_KEY = re.compile(r"^[a-z0-9]{32}$", re.IGNORECASE)
 SECRET_TEXT = re.compile(r"""(?i)["']?(?:fred[_-]?api[_-]?key|api[_-]?key)["']?\s*[:=]\s*["']?[a-z0-9]{32}""")
@@ -187,6 +192,7 @@ def validate_snapshot(data_dir):
             raise ValueError("latest.json missing generated_at_utc or price_snapshot")
     # Scan the entire publication root, including index.html, not only data assets.
     validate_secrets(root.parent)
+    require_evidence(json.loads((root / "latest.json").read_bytes()))
 
 def main():
     parser = argparse.ArgumentParser()

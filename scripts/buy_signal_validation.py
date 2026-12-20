@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
+from score_engine.drawdown import drawdown_pct as price_drawdown
+
 from score_engine import compute_score, default_config
 from scripts.sell_rule_validation import baa_percentile_expanding, cape_percentile_by_month, cape_series_from_xls, data_checks
 
@@ -41,7 +43,7 @@ def forward_returns(close: pd.Series, h: int) -> pd.Series:
 def build_signals(close: pd.Series, cape_pct_month: pd.Series, baa_pct: pd.Series, philly: pd.Series) -> pd.DataFrame:
     """거래일별 신호(원값). 판정일 이전에 알려진 값만 쓴다."""
     idx = close.index
-    dd = (1 - close / close.rolling(HIGH_DAYS, min_periods=HIGH_DAYS).max()) * 100
+    dd = close.combine(close.rolling(HIGH_DAYS, min_periods=HIGH_DAYS).max(), price_drawdown)
     prev_month = [str((d.to_period("M") - 1)) for d in idx]
     cape_pct = pd.Series([cape_pct_month.get(m, np.nan) for m in prev_month], index=idx)
     baa_prev = baa_pct.reindex(idx.union(baa_pct.index)).ffill().reindex(idx).shift(1)

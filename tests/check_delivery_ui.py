@@ -1,5 +1,7 @@
 """Exercise the dashboard status in headless Chrome on a read-only CI runner."""
 import json
+import shutil
+import sys
 from pathlib import Path
 import re
 import subprocess
@@ -11,19 +13,28 @@ def main():
     html = re.sub("<link [^>]*>", "", html)
     payload = json.loads(Path("docs/data/latest.json").read_bytes())
     snapshot = payload["price_snapshot"]
-    snapshot.update(sp500_date="2026-12-18", nasdaq100_date="2026-12-18")
-    payload["generated_at_utc"] = "2026-12-19T00:49:22Z"
-    payload["price_crosscheck"] = {"checked": 9, "last_checked_date": "2026-12-17"}
-    payload["reduction_signals"]["R2"].update(on=False, close=7301, high=7819, sma200=7379, drawdown_pct=6.62)
+    # Pin a consistent fixture independent of the changing market data in main.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from test_market_delivery import payload as fixture_payload
+    fixed = fixture_payload()
+    snapshot.update(fixed.pop("price_snapshot"))
+    payload.update(fixed)
     # No network requests and no production DOM modifications.
-    for stamp, expected in [
-        ("2026-12-19T00:54Z", "2026-12-18(시장일)"),
-        ("2026-12-21T21:02Z", "수집 대기"),
-        ("2026-12-21T21:31Z", "갱신 지연"),
-        ("2026-12-28T00:00Z", "갱신 지연"),
-        (None, "데이터 조회 실패"),
+    for stamp, expected, fault in [
+        ("2026-12-19T00:54Z", "2026-12-18(시장일)", None),
+        ("2026-12-19T00:54Z", "추세 신호", "R2"),
+        ("2026-12-19T00:54Z", "교차 검증 근거", "crosscheck"),
+        ("2026-12-21T21:02Z", "수집 대기", None),
+        ("2026-12-21T21:31Z", "갱신 지연", None),
+        ("2026-12-28T00:00Z", "갱신 지연", None),
+        (None, "데이터 조회 실패", None),
     ]:
-        fixture = json.dumps(payload if stamp else None).replace("<", r"\u003c")
+        sample_data = json.loads(json.dumps(payload))
+        if fault == "R2":
+            sample_data["reduction_signals"]["R2"]["on"] = True
+        if fault == "crosscheck":
+            sample_data["price_crosscheck"] = None
+        fixture = json.dumps(sample_data if stamp else None).replace("<", r"\u003c")
         setup = """
         const fixed = Date.parse('%s');
         window.Date = class extends Date {
@@ -39,7 +50,7 @@ def main():
             sample = Path(tmp) / "dashboard.html"
             sample.write_text(html.replace("<script>", "<script>" + setup, 1), encoding="utf-8")
             output = subprocess.check_output([
-                "google-chrome", "--headless", "--disable-background-networking",
+                shutil.which("google-chrome") or "chromium", "--headless", "--disable-background-networking",
                 "--user-data-dir=" + tmp + "/profile", "--virtual-time-budget=2000",
                 "--dump-dom", sample.as_uri()
             ], text=True, timeout=30)
@@ -54,9 +65,14 @@ def main():
                     raise AssertionError(name)
                 return match[1].split("</" + tag + ">", 1)[0]
             if stamp:
-                if "2026-12-17까지" not in output or "최신 종가 대조 대기" not in output:
+                if fault and "산출 불가" not in contents("div", "buy-pct"):
+                    raise AssertionError("Unverified allocation")
+                if fault == "crosscheck":
+                    if "교차 검증일 확인 불가" not in output.split("<script>")[0]:
+                        raise AssertionError("False cross-check claim")
+                elif "2026-12-17까지" not in output or "최신 종가 대조 대기" not in output:
                     raise AssertionError("Cross-check date missing")
-                if "00:54" in stamp:
+                if "00:54" in stamp and not fault:
                     if "지금 할 일" not in contents("div", "sum-body") and "지금 할 일" not in output.split("<script>")[0]:
                         raise AssertionError("No summary on valid snapshot")
                 else:

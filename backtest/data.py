@@ -15,6 +15,8 @@ from typing import Union
 import numpy as np
 import pandas as pd
 
+from score_engine.drawdown import drawdown_pct as price_drawdown
+
 REQUIRED_COLUMNS = [
     "close",              # 종가 (지수 포인트)
     "cape_percentile",     # CAPE의 최근 N년 시계열 대비 백분위 (0~100, 높을수록 고평가)
@@ -45,7 +47,7 @@ def load_from_csv(path: Union[str, Path], drawdown_window: int = 252) -> pd.Data
         raise ValueError(f"CSV에 필요한 컬럼이 없습니다: {missing}")
     df = df.sort_values("date").set_index("date")
     df["rolling_high"] = df["close"].rolling(drawdown_window, min_periods=1).max()
-    df["drawdown_pct"] = (1 - df["close"] / df["rolling_high"]) * 100
+    df["drawdown_pct"] = df["close"].combine(df["rolling_high"], price_drawdown)
     return df
 
 
@@ -77,7 +79,7 @@ def synthesize_sample(
 
     close = pd.Series(price, index=dates, name="close")
     rolling_high = close.rolling(drawdown_window, min_periods=1).max()
-    drawdown_pct = (1 - close / rolling_high) * 100
+    drawdown_pct = close.combine(rolling_high, price_drawdown)
 
     # 보조지표: drawdown과 대략적으로 연동 + 노이즈 (실데이터의 상관관계를 흉내만 낸 것)
     noise = lambda scale: rng.normal(0, scale, n)

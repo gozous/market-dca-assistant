@@ -7,6 +7,11 @@ import re
 import stat
 from pathlib import Path
 
+if __package__:
+    from .market_clock import require_evidence
+else:
+    from market_clock import require_evidence
+
 EXACT_FILES = {
     "latest.json",
     "history_oos.csv",
@@ -45,7 +50,7 @@ def allowed_name(name):
     return name in EXACT_FILES or any(pattern.fullmatch(name) for pattern in ARCHIVE_PATTERNS)
 
 
-def validate_data_artifact(data_dir):
+def validate_data_artifact(data_dir, *, diagnostics_only=False):
     root = Path(data_dir)
     if root.is_symlink() or not root.is_dir():
         raise ValueError("data artifact root must be a regular directory")
@@ -66,6 +71,8 @@ def validate_data_artifact(data_dir):
     missing = sorted(REQUIRED_FILES - names)
     if missing:
         raise ValueError(f"missing required data artifacts: {missing}")
+    if not diagnostics_only:
+        require_evidence(json.loads((root / "latest.json").read_bytes()))
     return sorted(names)
 
 
@@ -105,6 +112,7 @@ def check_run_append(previous, incoming, outcome=None):
     if after != expected or len(after) < 2:
         raise ValueError("Unexpected change to official history")
     latest = json.loads((incoming / "latest.json").read_bytes())
+    require_evidence(latest)
     market_date = latest["price_snapshot"]["sp500_date"]
     if (row[header.index("sp500_date")] != market_date
             or after[-1][before[0].index("sp500_date")] != market_date
@@ -118,7 +126,7 @@ def main():
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--outcome", choices=("success", "failure"))
     args = parser.parse_args()
-    names = validate_data_artifact(args.data_dir)
+    names = validate_data_artifact(args.data_dir, diagnostics_only=bool(args.previous and args.outcome == 'failure'))
     if args.previous:
         if not args.outcome:
             parser.error("--previous requires --outcome")

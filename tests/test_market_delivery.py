@@ -17,15 +17,31 @@ ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime.fromisoformat("2026-12-19T00:49:30+00:00")
 
 
+def with_evidence(p):
+    i = p["inputs"]
+    dd, cape, credit = i["drawdown_pct"], i["cape_percentile"], i["credit_spread_percentile"]
+    close = 100 - dd
+    p["price_snapshot"].update(sp500_close=close, sp500_series=[100] * 9 + [close])
+    p["price_crosscheck"] = dict(checked=9, window=10, tolerance=0.002, last_checked_date="2026-12-17",
+                                 worst_date="2026-12-10", worst_yahoo=100, worst_fred=100, worst_diff_pct=0)
+    p["input_details"] = dict(drawdown_pct=dict(close=close, high=100, window=252, date="2026-12-18"))
+    p["reduction_signals"] = dict(
+        thresholds=dict(sma_days=200, drawdown_pct=10, cape_percentile=90, credit_percentile=90),
+        validated_cut_pp=20, R1=dict(on=cape >= 90, value=cape, validated=False),
+        R2=dict(on=dd >= 10, high=100, close=close, sma200=100-dd/200, drawdown_pct=dd, validated=True),
+        R3=dict(on=credit >= 90, value=credit, validated=True))
+    return p
+
+
 def payload():
     inputs = dict(drawdown_pct=5, cape_percentile=85, fear_greed=40,
                   credit_spread_percentile=12, ism=2, vix=17, hy_3y_percentile=33)
     quality = dict.fromkeys(inputs, "live")
     quality["hy_3y_percentile"] = "reference_only"
-    return dict(generated_at_utc="2026-12-19T00:49:22+00:00", score_status="complete",
+    return with_evidence(dict(generated_at_utc="2026-12-19T00:49:22+00:00", score_status="complete",
                 inputs=inputs, data_quality=quality, missing_items=[], result=compute_score(inputs).to_dict(),
                 price_snapshot=dict(sp500_date="2026-12-18", nasdaq100_date="2026-12-18",
-                                    sp500_close=7301, nasdaq100_close=27826))
+                                    nasdaq100_close=27826)))
 
 
 class Sessions(unittest.TestCase):
@@ -198,6 +214,15 @@ class CommitBoundary(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_run_append(self.old, self.new, "success")
 
+    def test_reject_inconsistent_attempt_before_commit(self):
+        self.run_row("recorded")
+        for key in ("reduction_signals", "price_crosscheck"):
+            p = payload()
+            p.pop(key)
+            (self.new / "latest.json").write_text(json.dumps(p))
+            with self.assertRaises(ValueError):
+                check_run_append(self.old, self.new, "success")
+
     def test_same_session_retry_preserves_history(self):
         self.run_row("kept_existing")
         with self.assertRaises(ValueError):
@@ -214,9 +239,18 @@ class ScoreIntegrity(unittest.TestCase):
                 p["inputs"].update(drawdown_pct=dd, cape_percentile=30, fear_greed=10,
                                    credit_spread_percentile=75, ism=-5)
                 p["result"] = compute_score(p["inputs"]).to_dict()
+                with_evidence(p)
                 self.assertEqual(p["result"]["buy_pct"], pct)
                 self.assertEqual(clock.snapshot_issue(p, NOW), "")
                 self.assertEqual(clock.plan(NOW, p, True)[0], "verify")
+
+    def test_partial_coverage_is_valid(self):
+        for count, last in ((3, "2026-12-10"), (9, "2026-12-17"), (10, "2026-12-18")):
+            p = payload()
+            p["price_crosscheck"].update(checked=count, last_checked_date=last)
+            if count == 3:
+                p["price_crosscheck"]["checked_dates"] = ["2026-12-07","2026-12-09","2026-12-10"]
+            self.assertEqual(clock.snapshot_issue(p, NOW), "")
 
     def test_invalid_values_and_tampering(self):
         for key, bad in [("total_score", 78.1), ("total_score", 101), ("buy_pct", 0),
@@ -303,10 +337,56 @@ class ScoreIntegrity(unittest.TestCase):
             assert.ok(r.sub_scores.fear_greed.reason.includes("'"+name+"'"));
             assert.equal(r.risk_warnings.includes('Extreme Greed 국면'),v >= 80);
         }
-        assert.match(crosscheckLabel(p),/확인 불가/);
-        p.price_crosscheck={checked:9,last_checked_date:'2026-12-17'};
+        assert.match(crosscheckLabel({...p,price_crosscheck:null}),/확인 불가/);
+        assert.equal(evidenceHold(p), '');
+        for(const [y, ok] of [[100.2,true],[99.8,true],[100.200001,false],[99.799999,false]]) {
+            const sample = JSON.parse(JSON.stringify(p));
+            sample.price_snapshot.sp500_series[3] = y;
+            Object.assign(sample.price_crosscheck,{worst_yahoo:y,worst_diff_pct:0.2});
+            assert.equal(validPriceCheck(sample),ok);
+        }
+        for(const [close,dd] of [[90,10],[80,20],[70,30],[90.00001,9.99999]]) {
+            const sample = JSON.parse(JSON.stringify(p));
+            sample.price_snapshot.sp500_close = sample.input_details.drawdown_pct.close = close;
+            sample.price_snapshot.sp500_series[9] = close;
+            sample.reduction_signals.R2.sma200 = 100-dd/200;
+            sample.inputs.drawdown_pct = dd;
+            Object.assign(sample.reduction_signals.R2,{close,drawdown_pct:dd,on:dd>=10});
+            assert.equal(validSignals(sample),true);
+            if (close === 90) {
+                sample.inputs.drawdown_pct = sample.reduction_signals.R2.drawdown_pct = 9.999999999999998;
+                sample.reduction_signals.R2.on = false;
+                assert.equal(validSignals(sample),false);
+            }
+        }
+        for (const key of ['R1','R2','R3']) {
+            const broken = JSON.parse(JSON.stringify(p));
+            broken.reduction_signals[key].on = true;
+            assert.match(evidenceHold(broken), /보류/);
+        }
+        for (const checked of [0,2,3,9,10,11]) {
+            const sample = {...p, price_crosscheck:{...p.price_crosscheck,checked}};
+            if (checked === 3) sample.price_crosscheck.checked_dates = ['2026-12-07','2026-12-10','2026-12-17'];
+            assert.equal(validPriceCheck(sample), checked === 3 || checked === 9);
+        }
+        for (const [dd, pct] of [[10,120],[20,150]]) {
+            assert.equal(localCompute({...p.inputs,drawdown_pct:dd,cape_percentile:50,fear_greed:50,
+                credit_spread_percentile:50,ism:0}).buy_pct,pct);
+        }
         assert.match(crosscheckLabel(p),/2026-12-17까지.*대기/);
         p.price_crosscheck.last_checked_date='2026-12-18';
+        assert.match(crosscheckLabel(p),/확인 불가/);
+        p.price_crosscheck.checked=10;
         assert.match(crosscheckLabel(p),/2026-12-18 완료/);
+        for (const change of [
+            v => v.price_snapshot.sp500_series[6] = -100,
+            v => v.price_snapshot.sp500_series[6] = 101,
+            v => v.reduction_signals.R2.sma200 = 1,
+            v => v.price_crosscheck.checked_dates = []
+        ]) {
+            const broken = JSON.parse(JSON.stringify(p));
+            change(broken);
+            assert.match(evidenceHold(broken), /보류/);
+        }
         """
         subprocess.run(["node", "-e", js], check=True)
