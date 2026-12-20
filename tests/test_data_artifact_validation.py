@@ -25,6 +25,7 @@ class DataArtifactValidationTests(unittest.TestCase):
         self.root.mkdir()
         for name in REQUIRED:
             (self.root / name).write_text("{}", encoding="utf-8")
+        (self.root / "latest.json").write_bytes((Path(__file__).resolve().parents[1] / "docs/data/latest.json").read_bytes())
         (self.root / "history_oos_old_20261015044347_1.csv").write_text("archive", encoding="utf-8")
         (self.root / "history_oos_v5-baa-credit-2026-10-31.csv").write_text("archive", encoding="utf-8")
 
@@ -36,6 +37,12 @@ class DataArtifactValidationTests(unittest.TestCase):
         self.assertIn("source_health.json", names)
         self.assertIn("history_reduction_signals.csv", names)
         self.assertIn("history_oos_old_20261015044347_1.csv", names)
+
+    def test_only_diagnostics_can_omit_evidence(self):
+        (self.root / "latest.json").write_text("{}")
+        with self.assertRaises(ValueError):
+            validate_data_artifact(self.root)
+        validate_data_artifact(self.root, diagnostics_only=True)
 
     def test_unexpected_file_rejected(self):
         (self.root / "run.py").write_text("print('bad')", encoding="utf-8")

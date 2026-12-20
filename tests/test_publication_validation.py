@@ -25,7 +25,7 @@ class PublicationValidationTests(unittest.TestCase):
     def valid(self):
         write_csv(self.data/"history_oos.csv", self.headers, [self.row.copy()])
         write_csv(self.data/"history_oos_runs.csv", ["run_utc","date_utc","sp500_date","status"], [{"run_utc":"2026-12-15T22:00:00+00:00","date_utc":"2026-12-15","sp500_date":"2026-12-14","status":"recorded"}])
-        (self.data/"latest.json").write_text(json.dumps({"generated_at_utc":"2026-12-15T22:00:00+00:00","price_snapshot":{"sp500_date":"2026-12-14"}}))
+        (self.data / "latest.json").write_bytes((Path(__file__).resolve().parents[1] / "docs/data/latest.json").read_bytes())
     def test_valid_snapshot(self): validate_snapshot(self.data)
     def test_duplicate_market_date(self):
         write_csv(self.data/"history_oos.csv", self.headers, [self.row,self.row])

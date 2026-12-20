@@ -9,11 +9,14 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
+from score_engine.drawdown import drawdown_pct as price_drawdown
+
+from scripts.reduction_signals import (BAA_PCT_THRESHOLD, CAPE_PCT_THRESHOLD, CUT_SINGLE,
+                                       DD_THRESHOLD, HIGH_DAYS, SMA_DAYS)
+
 START = "1991-01-01"
-CAPE_PCT_THRESHOLD, BAA_PCT_THRESHOLD = 90.0, 90.0
-DD_THRESHOLD, SMA_DAYS, HIGH_DAYS = 0.10, 200, 252
 CAPE_WINDOW_MONTHS, BAA_MIN_OBS = 360, 1250
-CUT_SINGLE, CUT_PER_RULE = 0.20, 0.10
+CUT_PER_RULE = 0.10
 
 EPISODES = [("2000-03-24", "2002-10-09"), ("2007-10-09", "2009-03-09"), ("2020-02-19", "2020-03-23"), ("2022-01-03", "2022-10-12")]
 SUBPERIODS = [("1991-01-01", "1999-12-31"), ("2000-01-01", "2009-12-31"), ("2010-01-01", "2019-12-31"), ("2020-01-01", None)]
@@ -49,8 +52,8 @@ def build_rules(close: pd.Series, cape_pct_month: pd.Series, baa_pct: pd.Series)
     """거래일별 R1~R3 판정(불리언). R1/R3은 판정일 이전에 알려진 값만, R2는 판정일 종가까지 쓴다."""
     idx = close.index
     sma = close.rolling(SMA_DAYS, min_periods=SMA_DAYS).mean()
-    dd = 1 - close / close.rolling(HIGH_DAYS, min_periods=HIGH_DAYS).max()
-    r2 = (close < sma) & (dd >= DD_THRESHOLD)
+    dd = close.combine(close.rolling(HIGH_DAYS, min_periods=HIGH_DAYS).max(), price_drawdown)
+    r2 = (close < sma) & (dd >= DD_THRESHOLD * 100)
     prev_month = [str((d.to_period("M") - 1)) for d in idx]
     cape_pct = pd.Series([cape_pct_month.get(m, np.nan) for m in prev_month], index=idx)
     r1 = cape_pct >= CAPE_PCT_THRESHOLD

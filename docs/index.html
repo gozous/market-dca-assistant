@@ -1115,24 +1115,94 @@ function deliveryStatus(p, now=new Date()){
 }
 // End US cash sessions
 
+// Compare the original decimal prices at inclusive boundaries without rounding a ratio.
+function scaledPriceLE(a, scaleA, b, scaleB){
+  const split = value => {
+    const [mantissa, exponent='0'] = String(value).split('e');
+    const [whole, fraction=''] = mantissa.split('.');
+    return [BigInt(whole + fraction), Number(exponent) - fraction.length];
+  };
+  const [x, i] = split(a), [y, j] = split(b);
+  const shift = Math.min(i, j);
+  return x * BigInt(scaleA) * 10n ** BigInt(i-shift) <= y * BigInt(scaleB) * 10n ** BigInt(j-shift);
+}
+
+function validPriceCheck(p){
+  const x = p.price_crosscheck, snap = p.price_snapshot;
+  if (!x || x.window !== 10 || x.tolerance !== 0.002 ||
+      !Number.isInteger(x.checked) || x.checked < 3 || x.checked > x.window ||
+      !Array.isArray(snap?.sp500_series) || snap.sp500_series.length < x.window) return false;
+  const day = snap.sp500_date;
+  const tail = snap.sp500_series.at(-1);
+  if (!Number.isFinite(tail) || !Number.isFinite(snap.sp500_close) ||
+      Math.abs(tail - snap.sp500_close) > 0.000050001) return false;
+  if (!/^\d{4}-\d\d-\d\d$/.test(day)) return false;
+  const d = new Date(day+'T00:00:00Z'), sessions = [];
+  if (!Number.isFinite(d.getTime())) return false;
+  while (sessions.length < x.window) {
+    const iso = d.toISOString().slice(0,10), closed = NYSE_HOLIDAYS[iso.slice(0,4)];
+    if (!closed) return false;
+    if (![0,6].includes(d.getUTCDay()) && !closed.split(' ').includes(iso.slice(5))) sessions.unshift(iso);
+    d.setUTCDate(d.getUTCDate()-1);
+  }
+  const last = sessions.indexOf(x.last_checked_date), worst = sessions.indexOf(x.worst_date);
+  if (sessions[9] !== day || last + 1 < x.checked || worst < 0 || worst > last) return false;
+  const dates = x.checked_dates === undefined ? sessions.slice(0,x.checked) : x.checked_dates;
+  if (!Array.isArray(dates) || dates.length !== x.checked || dates.at(-1) !== x.last_checked_date ||
+      !dates.includes(x.worst_date) || dates.some((d,i) => !sessions.includes(d) || (i && d <= dates[i-1]))) return false;
+  const price = snap.sp500_series.at(worst - x.window);
+  if (![x.worst_yahoo, x.worst_fred, price].every(v => Number.isFinite(v) && v > 0) ||
+      !Number.isFinite(x.worst_diff_pct)) return false;
+  // Only the chart and the diagnostic percentage are rounded to four places.
+  const diff = Math.abs(x.worst_yahoo - x.worst_fred) / x.worst_fred;
+  return Math.abs(price - x.worst_yahoo) <= 0.000050001 &&
+    scaledPriceLE(x.worst_yahoo,1000,x.worst_fred,1002) &&
+    scaledPriceLE(x.worst_fred,998,x.worst_yahoo,1000) &&
+    x.worst_diff_pct >= 0 && x.worst_diff_pct <= 0.2 && Math.abs(diff*100 - x.worst_diff_pct) <= 0.000050001;
+}
+
+function validSignals(p){
+  const sig = p.reduction_signals, t = sig?.thresholds, r = sig?.R2;
+  const src = p.input_details?.drawdown_pct, input = p.inputs, snap = p.price_snapshot;
+  if (!src || !input || !snap || !r || t?.sma_days !== 200 || t.drawdown_pct !== 10 ||
+      t.cape_percentile !== 90 || t.credit_percentile !== 90 || sig.validated_cut_pp !== 20) return false;
+  for (const [key, value, validated] of [['R1',input.cape_percentile,false],['R3',input.credit_spread_percentile,true]]) {
+    const rule = sig[key];
+    if (!Number.isFinite(value) || value < 0 || value > 100 || rule?.value !== value ||
+        rule.validated !== validated || rule.on !== (value >= 90)) return false;
+  }
+  if (![r.close,r.sma200,r.high].every(v => Number.isFinite(v) && v > 0) ||
+      r.close > r.high || r.sma200 > r.high + 1e-10 || r.validated !== true ||
+      src.window !== 252 || src.date !== snap.sp500_date || src.high !== r.high ||
+      src.close !== r.close || r.close !== snap.sp500_close) return false;
+  const series = snap.sp500_series;
+  if (!Array.isArray(series) || series.length < 10 || series.length > 200 ||
+      series.some(v => !Number.isFinite(v) || v <= 0 || v > r.high + 0.000050001)) return false;
+  const known = series.reduce((sum,v) => sum + v, 0), margin = series.length * 0.000050001;
+  if (r.sma200*200 < known-margin || r.sma200*200 > known+margin+(200-series.length)*r.high) return false;
+  const dd = input.drawdown_pct, computed = (r.high-r.close)*100/r.high;
+  return Number.isFinite(dd) && dd === r.drawdown_pct && Math.abs(computed-dd) <= 1e-12 &&
+    [10,20,30].every(t => (dd >= t) === scaledPriceLE(r.close,100,r.high,100-t)) &&
+    r.on === (r.close < r.sma200 && dd >= 10);
+}
+
+function evidenceHold(p){
+  if (!validSignals(p)) return '추세 신호와 근거를 확인할 수 없어 판단을 보류합니다.';
+  if (!validPriceCheck(p)) return '종가 교차 검증 근거를 확인할 수 없어 판단을 보류합니다.';
+  return '';
+}
+
 function guidanceHold(p){
   if (!p) return '데이터를 불러올 수 없어 판단을 보류합니다.';
   const status = deliveryStatus(p);
   if (status || unavailableKeys(p).length) return '최신 종가와 점수 확인 전까지 판단을 보류합니다.';
-  const r = p.reduction_signals?.R2;
-  if (typeof r?.on !== 'boolean' || ![r.close, r.high, r.sma200].every(v => Number.isFinite(v) && v > 0)
-      || !Number.isFinite(r.drawdown_pct)) return '추세 자료가 불완전해 판단을 보류합니다.';
-  return '';
+  return evidenceHold(p);
 }
 
 function crosscheckLabel(p){
-  const date = p.price_crosscheck?.last_checked_date;
-  const session = p.price_snapshot?.sp500_date;
-  if (!/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(Date.parse(date)) ||
-      new Date(date).toISOString().slice(0, 10) !== date || !session || date > session ||
-      !Number.isInteger(p.price_crosscheck.checked) || p.price_crosscheck.checked < 3)
-    return 'S&P 500 교차 검증일 확인 불가';
-  return 'S&P 500 교차 검증 ' + date + (date === session ? ' 완료' : '까지 · 최신 종가 대조 대기');
+  if (!validPriceCheck(p)) return 'S&P 500 교차 검증일 확인 불가';
+  const date = p.price_crosscheck.last_checked_date;
+  return 'S&P 500 교차 검증 ' + date + (date === p.price_snapshot.sp500_date ? ' 완료' : '까지 · 최신 종가 대조 대기');
 }
 
 function renderDataBanner(payload){
@@ -1148,7 +1218,7 @@ function renderDataBanner(payload){
       miss.map(k => `\n· ${esc(KEY_LABEL[k])} — 사유: ${esc(failReasonOf(payload, REASON_KEY[k]))}`).join('') +
       (payload.score_status ? '' : '\n(이 데이터는 이전 규칙이 만든 것이라 대체값이 섞여 있어요. 다음 자동 실행부터 새 규칙으로 갱신돼요.)'));
     const snap = payload.price_snapshot || {};
-    const delivery = deliveryStatus(payload);
+    const delivery = deliveryStatus(payload) || evidenceHold(payload);
     if (delivery) msgs.push('<b>' + esc(delivery) + '</b>');
     const pAge = daysOld(snap.sp500_date);
     if (!Number.isFinite(snap.sp500_close) || pAge === null) msgs.push('<b>데이터 기준일 불명</b> — S&P500 종가/날짜가 없어요. 사유: ' + esc(failReasonOf(payload, 'price:sp500')));
@@ -1198,7 +1268,7 @@ function setUpdatedBadge(payload){
     if (!Number.isFinite(snapP[v])) return true;
     const age = daysOld(snapP[d]); return age === null || age < 0 || age > PRICE_MAX_AGE_DAYS;
   });
-  const delivery = deliveryStatus(payload);
+  const delivery = deliveryStatus(payload) || evidenceHold(payload);
   const hyMissing = !Number.isFinite(payload.inputs?.hy_3y_percentile);
   const issueCount = scoreMissing.length + macroIssues.length + priceIssues.length + Number(!!delivery) + Number(hyMissing);
   dot.style.background = issueCount ? getCss('--warn') : getCss('--zone-4');
@@ -1215,7 +1285,7 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-12-19.2';
+const APP_VERSION = '2026-12-20.1';
 // Recheck an open dashboard without resetting sliders or silently changing the data.
 function refreshDelivery(){
   if (!todayData) return;
@@ -1359,13 +1429,14 @@ function applyResult(data, dd, missingKeys){
   });
 
   const total = Math.round(data.total_score);
-  const unavailable = miss.length > 0;
+  const evidence = todayData && evidenceHold(todayData);
+  const unavailable = miss.length > 0 || !!evidence;
   if (unavailable) {
     const sn = document.getElementById('score-num'); sn.textContent = '—'; sn.style.color = '';
     const tag0 = document.getElementById('zone-tag'); tag0.textContent = '산출 불가'; tag0.style.color = getCss('--warn'); tag0.style.borderColor = getCss('--warn');
     document.getElementById('gauge').innerHTML = '';
     document.getElementById('buy-pct').textContent = '산출 불가';
-    document.getElementById('percentile-txt').textContent = `조회에 실패한 항목이 있어 종합 점수와 참고 매수 비중을 계산하지 않았어요. 중립값이나 추정값으로 대체하지 않아요.\n실패한 항목: ${miss.map(k => KEY_LABEL[k]).join(', ')}`;
+    document.getElementById('percentile-txt').textContent = evidence || `조회에 실패한 항목이 있어 종합 점수와 참고 매수 비중을 계산하지 않았어요. 중립값이나 추정값으로 대체하지 않아요.\n실패한 항목: ${miss.map(k => KEY_LABEL[k]).join(', ')}`;
   } else {
     document.getElementById('score-num').textContent = total;
     document.getElementById('score-num').style.color = zoneColor(total);
@@ -1383,8 +1454,9 @@ function applyResult(data, dd, missingKeys){
   }
   const banner=document.getElementById('risk-banner');
   const noVix = !Number.isFinite(currentVix);
-  const skipped = (noVix ? '<li class="none-msg">VIX 자료가 없어 과열 여부를 확인할 수 없어요.</li>' : '') +
-    (unavailable ? `<li class="none-msg">조회에 실패한 항목(${esc(miss.map(k => KEY_LABEL[k]).join(', '))})은 경고를 판단하지 못했어요.</li>` : '');
+  const skipped = (evidence ? '<li class="none-msg">' + esc(evidence) + '</li>' : '') +
+    (noVix ? '<li class="none-msg">VIX 자료가 없어 과열 여부를 확인할 수 없어요.</li>' : '') +
+    (miss.length ? `<li class="none-msg">조회에 실패한 항목(${esc(miss.map(k => KEY_LABEL[k]).join(', '))})은 경고를 판단하지 못했어요.</li>` : '');
   if(data.risk_warnings.length){
     banner.classList.remove('none');
     document.getElementById('risk-list').innerHTML = data.risk_warnings.map(r=>`<li>${r}</li>`).join('') + skipped;

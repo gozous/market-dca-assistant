@@ -17,6 +17,8 @@ from typing import Optional
 
 import requests
 
+from score_engine.drawdown import drawdown_pct as price_drawdown
+
 FRED_API_KEY = os.environ.get("FRED_API_KEY", "")
 
 # ── 실패 사유 기록 ─────────────────────────────────────────────────────────
@@ -149,7 +151,7 @@ def compute_drawdown_pct(close_series, window: int = 252) -> Optional[float]:
                         date=str(windowed.index[-1])[:10], window=int(len(windowed)))
     except Exception:
         _DD_LAST.clear()
-    return float((1 - current / rolling_high) * 100)
+    return price_drawdown(current, rolling_high)
 
 
 def fetch_vix() -> Optional[float]:
