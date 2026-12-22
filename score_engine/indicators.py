@@ -81,14 +81,11 @@ def fear_greed_score(index_value: float, cfg: Dict[str, Any]) -> IndicatorResult
 
 
 def _fear_greed_label_kr(v: float) -> str:
-    if v <= 20:
-        return "극단적 공포"
-    if v <= 40:
-        return "공포"
-    if v <= 60:
-        return "보통"
-    if v <= 80:
-        return "탐욕"
+    # Same displayed integer as the page. The score and warnings still use raw v.
+    n = int(v + 0.5)
+    for limit, text in ((24, "극단적 공포"), (44, "공포"), (55, "중립"), (75, "탐욕")):
+        if n <= limit:
+            return text
     return "극단적 탐욕"
 
 
@@ -119,8 +116,8 @@ def macro_score(ism_value: float, cfg: Dict[str, Any]) -> IndicatorResult:
     neutral = mcfg["ism_neutral"]
     rng = mcfg["range"]
     score = _clip((neutral - ism_value) / rng * max_score + max_score / 2, 0, max_score)
-    phase = "위축 국면이에요" if ism_value < neutral else "확장 국면이에요"
-    reason = f"제조업 경기는 지금 {phase}"
+    phase = "악화 응답 우위" if ism_value < neutral else "개선 응답 우위" if ism_value > neutral else "개선과 악화 응답이 같은 수준"
+    reason = f"필라델피아 연은 지역 제조업 조사에서 {phase}입니다"
     return IndicatorResult(score, max_score, reason, ism_value)
 
 

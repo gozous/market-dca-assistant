@@ -1,11 +1,11 @@
 # PROJECT_STATE — Market DCA Assistant
 
-**Updated:** 2026-12-19
+**Updated:** 2026-12-22
 **Project repository:** https://github.com/gozous/market-dca-assistant  
-**Verified source baseline:** `f0d9822aba4c1f0098c3ccc5eb159faec932c485`
-**Merged branch:** `fix/market-score-delivery-20261219`
+**Verified source baseline:** `236840a3ca7789cf67dc80d009bd20cebb3e1a13`
+**Release branch:** `release/market-screen-20261222-1`
 **Governance:** operating system 1.8.0 · project instructions 1.1.0  
-**Stage:** Staging publisher enabled and verified. First staging handoff verified. PR #5 merged. Five scheduled sessions pending. Production cutover pending.
+**Stage:** PR #6 merged. Screen v2026-12-22.1 prepared for in-place publication. See release PR checks for deployment evidence. Repository cutover pending.
 
 ## Goal
 
@@ -13,7 +13,7 @@ Protect the full source repository and development history while retaining a pub
 
 `https://gozous.github.io/market-dca-assistant/`
 
-The user approved the split-repository migration on 2026-12-15. The latest 2026-12-19 checkpoint below supersedes older status and access notes. The user created the staging repository on 2026-12-16; approved static assets have been copied there.
+The user approved the split-repository migration on 2026-12-15. The latest dated checkpoint below supersedes older status and access notes. The user created the staging repository on 2026-12-16; approved static assets have been copied there.
 
 ## Target architecture
 
@@ -345,3 +345,10 @@ Codex's review of `fb47e1d...` confirmed three remaining findings: the original 
 - [First CI](https://github.com/gozous/market-dca-assistant/actions/runs/50597110652) failed because a nested glossary span truncated the browser test's text match. Only tests/check_delivery_ui.py changed in a2d5b7b. [New CI](https://github.com/gozous/market-dca-assistant/actions/runs/50597260152) passed all four jobs including 39 unittest cases, 42 pytest cases (34 subtests), ten Chrome scenarios, YAML/shell checks and cross-runner byte comparison. The automatic GitHub code review on 38d1867 reported no findings. No distinct GitHub bot security verdict is claimed.
 - Independent static security review PASS for this delta. The validation job remains read-only. No new deployment destination, credential use, runtime dependency or public asset. [First push scan](https://github.com/gozous/market-dca-assistant/actions/runs/50597086340) and [test push scan](https://github.com/gozous/market-dca-assistant/actions/runs/50597254471) each covered one commit. They are incremental scans. CI resolved Python 3.12, pandas 3.1.2, NumPy 2.5.5, requests 2.34.2, xlrd 2.0.2, yfinance 1.9.0 and pytest 9.2.0. No complete dependency advisory or license review was performed.
 - Release and repository migration BLOCKED. Owner and operations must confirm full-history scan coverage, destination identity and least privilege, recovery readiness, five distinct scheduled observations for the applicable deployed release and explicit cutover authorization. Continue tracking dependency pinning, target checkout credential lifetime and append-only controls for older reduction rows. Keep original and staging names and visibility unchanged pending cutover. No new scheduled observation counted here.
+
+## 2026-12-22 — Screen v2026-12-22.1
+
+- Publish in place on the existing Pages sites. PR #6 is merged. [Manual refresh #125](https://github.com/gozous/market-dca-assistant/actions/runs/50935997789) produced source baseline `236840a` for the December 21 market session. The independent price comparison covers December 18. Keep the pending comparison visible.
+- Add sequential allocation and exchange-rate examples, input sensitivity, explanations and response conditions. Distinguish rounded sentiment labels from the v5 warning threshold. Correct the validation script's trade counts without rewriting historical files. No changes to v5 scores, allocation rules, deployment workflows, credentials or repository visibility.
+- Independent review passed for the four implementation and regression files and the refreshed data. Snapshot freshness and publication validation passed. Local tests passed in two groups, 245 core cases with 98 subtests and 429 browser cases. The browser suite uses consistent credit signals and checks that contradictory evidence blocks guidance.
+- Check the release pull request and both Pages deployments for final status. To roll back, revert this release change while retaining subsequent daily data. Repository migration remains separate. The manual refresh does not count as a scheduled observation.

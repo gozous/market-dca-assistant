@@ -94,6 +94,7 @@ def simulate(close: pd.Series, rules: pd.DataFrame, strategy: str) -> dict:
     pending = None
     values = np.empty(n); weights = np.empty(n)
     values[0], weights[0] = 1.0, 1.0
+    target_changes, turnover = 0, 0.0
     trades, cur_w, on_weeks, weeks = 0, 1.0, 0, 0
     # 시작일(0)도 주의 첫 거래일이므로 판정하고, 다음 거래일에 집행한다.
     w0 = target_weight(strategy, bool(r[0, 0]), bool(r[0, 1]), bool(r[0, 2]))
@@ -105,7 +106,11 @@ def simulate(close: pd.Series, rules: pd.DataFrame, strategy: str) -> dict:
         E *= prices[i] / prices[i - 1]
         if pending is not None:
             V = E + C
-            if abs(pending - cur_w) > 1e-12:
+            target_changes += int(abs(pending - cur_w) > 1e-12)
+            # Trade measured against the drifted position at execution, not the prior target.
+            delta = abs(pending - E / V)
+            if delta > 1e-12:
+                turnover += delta
                 trades += 1
             E, C = V * pending, V * (1 - pending)
             cur_w, pending = pending, None
@@ -122,7 +127,8 @@ def simulate(close: pd.Series, rules: pd.DataFrame, strategy: str) -> dict:
     run_max = np.maximum.accumulate(values)
     return {"final": final, "cagr": final ** (365.25 / days) - 1 if days > 0 and final > 0 else None,
             "mdd": float((values / run_max - 1).min()), "avg_weight": float(weights.mean()),
-            "on_week_share": on_weeks / weeks if weeks else None, "trades": trades, "values": values}
+            "on_week_share": on_weeks / weeks if weeks else None, "trades": trades,
+            "target_changes": target_changes, "turnover": turnover, "values": values}
 
 
 def _slice(close, rules, start, end):
