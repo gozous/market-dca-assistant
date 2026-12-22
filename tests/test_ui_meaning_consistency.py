@@ -21,6 +21,9 @@ def page():
         except Exception as e:  # 브라우저 미설치 환경
             srv.shutdown(); pytest.skip(f"chromium 없음: {e}")
         pg = b.new_page()
+        # Evaluate the published snapshot at its own timestamp. Delivery delays are tested separately.
+        from datetime import datetime
+        pg.clock.set_fixed_time(datetime.fromisoformat(BASE["generated_at_utc"].replace("Z", "+00:00")))
         pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/")
         pg.wait_for_timeout(2000)
         yield pg
@@ -51,7 +54,8 @@ def test_credit_says_calm_only_when_both_are_low(page):
         d["reduction_signals"]["R3"]["value"] = 14
         d["inputs"]["hy_3y_percentile"] = 40
     r = read(page, m)
-    assert "스트레스가 없" in r["mean"]["credit"]
+    assert "두 지표가 모두 주의 기준 미만" in r["mean"]["credit"]
+    assert "배제할 수는 없어요" in r["mean"]["credit"]
 
 
 def test_rate_meaning_has_no_nominal_vs_earnings_yield_claim(page):
@@ -66,7 +70,10 @@ def test_equity_vs_bond_row_uses_real_yield_when_available(page):
     assert "TIPS" in read(page, with_tips)["ey"]
     def without(d):
         d["price_snapshot"]["macro"].pop("us_10y_real", None)
-    assert "정확한 비교는 아니에요" in read(page, without)["ey"]
+    assert "실질금리 미확인" in read(page, without)["ey"]
+    d = copy.deepcopy(BASE)
+    without(d)
+    assert "이 비교는 하지 않아요" in _rows(page, d)["rows"]["ey"]["mean"]
 
 
 def test_high_yield_card_is_not_called_optimistic_when_percentile_is_high(page):
@@ -308,7 +315,9 @@ CREDIT_GRID = [(b, hy, hp) for b in (40, 69.9, 70, 89.9, 90, 97) for hy in (3.0,
 @pytest.mark.parametrize("b,hy,hp", CREDIT_GRID)
 def test_grid_credit_row_and_high_yield_card_agree(page, b, hy, hp):
     d = copy.deepcopy(BASE)
-    d["reduction_signals"]["R3"]["value"] = b; d["inputs"]["hy_3y_percentile"] = hp; _set_series(d, "hy_oas", hy, hy)
+    d["reduction_signals"]["R3"].update(value=b, on=b >= 90)
+    d["inputs"].update(credit_spread_percentile=b, hy_3y_percentile=hp)
+    _set_series(d, "hy_oas", hy, hy)
     r = _all_screens(page, d); lv = r["lv"]["credit"]; mean = r["mean"]["credit"]; card = r["card"]["hy_oas"]
     hy_alert = hy >= 6 or hp >= 90
     baa_lvl = 2 if b >= 90 else 1 if b >= 70 else 0
@@ -318,8 +327,8 @@ def test_grid_credit_row_and_high_yield_card_agree(page, b, hy, hp):
         assert lv != "s0" and "스트레스가 없어요" not in mean                 # 카드는 ‘높음’인데 행이 ‘없음’이던 모순
     if lv != "s0":
         assert "스트레스가 없어요" not in mean
-    if lv == "s0":
-        assert "스트레스가 없어요" in mean
+    assert ("두 지표가 모두 주의 기준 미만" in mean) == (lv == "s0")
+    assert "판단을 보류" not in r["box"]
     assert ("신용(회사채) — " in r["box"]) == (lv != "s0")
     if hy_alert and baa_lvl == 0:
         assert "하이일드" in mean
@@ -418,7 +427,7 @@ def test_nasdaq_row_never_says_more_when_it_fell_less(page):
     assert "더 내렸어요" in mk(15.7, 9.6) and "덜 내렸어요" in mk(5.0, 9.6) and "비슷해요" in mk(9.0, 9.6)
 
 
-@pytest.mark.parametrize("v,wk,band,word", [(15, 30, "극단적 공포", "더 커졌어요"), (24, 34, "공포", "더 커졌어요"), (50, 50, "보통", "같아요"), (70, 55, "탐욕", "나아졌어요"), (90, 80, "극단적 탐욕", "나아졌어요")])
+@pytest.mark.parametrize("v,wk,band,word", [(15, 30, "극단적 공포", "더 커졌어요"), (24, 34, "극단적 공포", "더 커졌어요"), (25, 34, "공포", "더 커졌어요"), (50, 50, "중립", "같아요"), (70, 55, "탐욕", "나아졌어요"), (90, 80, "극단적 탐욕", "나아졌어요")])
 def test_fear_greed_row_names_the_band_and_trend_correctly(page, v, wk, band, word):
     d = copy.deepcopy(BASE); d["input_details"]["fear_greed"]["value"] = v; d["input_details"]["fear_greed"]["week_ago"] = wk
     mean = _rows(page, d)["rows"]["fg"]["mean"]
@@ -431,7 +440,8 @@ def test_equity_vs_bond_meaning_matches_the_sign(page):
         d = copy.deepcopy(BASE); now = d["price_snapshot"]["macro"]["us_10y"]
         d["price_snapshot"]["macro"]["us_10y_real"] = {"value": tips, "date": now["date"], "series": [tips, tips], "series_start": now["date"]}
         return _rows(page, d)["rows"]["ey"]["mean"]
-    assert "불리하지 않다는 뜻" in mk(4.0) and "높다는 뜻이에요" in mk(1.0) and "불리하지 않다는 뜻" not in mk(1.0)
+    for rate in (4.0, 1.0):
+        assert "미래 수익률을 보장하지 않아요" in mk(rate)
     assert "%p 높아요" in mk(4.0) and "%p 낮아요" in mk(1.0)   # 부호가 뒤집히면 문장 앞뒤가 서로 어긋난다
 
 
@@ -474,10 +484,17 @@ def test_banner_credit_matches_credit_row(page, v):
     assert ("신용 스프레드 역사적 확대" in _banner_risks(page, credit_spread_percentile=v)) == row_high
 
 
-@pytest.mark.parametrize("v", [60, 79.9, 80, 80.1, 90])
-def test_banner_extreme_greed_matches_fear_greed_band(page, v):
+@pytest.mark.parametrize("v", [60, 75.49, 75.5, 76, 79.9, 80, 80.1, 90])
+def test_display_band_and_unrounded_v5_warning_have_distinct_limits(page, v):
     name = page.evaluate("v => fgBand(v)", v)
-    assert ("Extreme Greed 국면" in _banner_risks(page, fear_greed=v)) == (name == "극단적 탐욕")
+    assert name == ("극단적 탐욕" if v >= 75.5 else "탐욕")
+    assert ("Extreme Greed 국면" in _banner_risks(page, fear_greed=v)) == (v >= 80)
+
+
+def test_conflicting_credit_evidence_blocks_guidance(page):
+    d = copy.deepcopy(BASE)
+    d["reduction_signals"]["R3"]["value"] = 99 if d["inputs"]["credit_spread_percentile"] != 99 else 10
+    assert "추세 신호와 근거를 확인할 수 없어 판단을 보류" in _all_screens(page, d)["box"]
 
 
 def test_banner_has_no_hardcoded_percentile_numbers():

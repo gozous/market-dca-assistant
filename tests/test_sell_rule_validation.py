@@ -23,7 +23,7 @@ def test_hold_equals_buy_and_hold():
 def test_always_on_reduces_weight_and_is_executed_next_day():
     c = _close()
     s = sv.simulate(c, _rules(c, r1=True), "S1")
-    assert s["trades"] == 1                                    # 첫 판정 다음 거래일에 한 번 80%로
+    assert s["target_changes"] == 1 and s["trades"] > 1                                    # 첫 판정 다음 거래일에 한 번 80%로
     assert s["avg_weight"] < 1.0
     first_exec = 2                                             # 시작일(0)=판정(주 첫 거래일), 다음 거래일(1)에 집행
     assert s["values"][1] == pytest.approx(c.iloc[1] / c.iloc[0])   # 집행 전 종가까지는 100%
@@ -98,3 +98,13 @@ def test_float_noise_tie_is_not_counted_as_better():
     for s in ("S1", "S2", "S3", "S4"):
         res["episodes"][s] = {"e1": {"mdd": -0.2542509661923038}, "e2": {"mdd": -0.3}, "e3": {"mdd": -0.3}, "e4": {"mdd": -0.3}}
     assert sv.adoption(res)["S3"]["episodes_better"] == 3          # e1은 동률
+
+
+def test_constant_target_still_trades_after_drift():
+    c = pd.Series([100, 100, 110, 110, 110, 110, 110], index=pd.bdate_range("2026-11-02", periods=7))
+    s = sv.simulate(c, _rules(c, r2=True), "S2")
+    assert (s["target_changes"], s["trades"]) == (1, 2)
+    assert s["turnover"] == pytest.approx(.2 + 1.6 / 108)
+    assert s["final"] == pytest.approx(1.08)
+    c[:] = 100
+    assert sv.simulate(c, _rules(c, r2=True), "S2")["trades"] == 1
