@@ -1,11 +1,11 @@
 # PROJECT_STATE — Market DCA Assistant
 
-**Updated:** 2026-12-22
+**Updated:** 2026-12-28
 **Project repository:** https://github.com/gozous/market-dca-assistant  
-**Verified source baseline:** `236840a3ca7789cf67dc80d009bd20cebb3e1a13`
-**Release branch:** `release/market-screen-20261222-1`
+**Verified source baseline:** `e9b48aae707216de1193c88abb0e40c9f38aa328`
+**Release branch:** `fix/market-plan-20261228`
 **Governance:** operating system 1.8.0 · project instructions 1.1.0  
-**Stage:** PR #6 merged. Screen v2026-12-22.1 prepared for in-place publication. See release PR checks for deployment evidence. Repository cutover pending.
+**Stage:** PR #7 merged. Screen v2026-12-28.1 prepared for in-place publication. See release PR checks for deployment evidence. Repository cutover pending.
 
 ## Goal
 
@@ -352,3 +352,11 @@ Codex's review of `fb47e1d...` confirmed three remaining findings: the original 
 - Add sequential allocation and exchange-rate examples, input sensitivity, explanations and response conditions. Distinguish rounded sentiment labels from the v5 warning threshold. Correct the validation script's trade counts without rewriting historical files. No changes to v5 scores, allocation rules, deployment workflows, credentials or repository visibility.
 - Independent review passed for the four implementation and regression files and the refreshed data. Snapshot freshness and publication validation passed. Local tests passed in two groups, 245 core cases with 98 subtests and 429 browser cases. The browser suite uses consistent credit signals and checks that contradictory evidence blocks guidance.
 - Check the release pull request and both Pages deployments for final status. To roll back, revert this release change while retaining subsequent daily data. Repository migration remains separate. The manual refresh does not count as a scheduled observation.
+
+## 2026-12-28 — Screen v2026-12-28.1
+
+- Baseline e9b48aa includes the December 24 close. The independent price check covers December 23. The previous screen shipped in PR #7.
+- Show one market state with counts and the two S&P 500 conditions. Keep portfolio checks and illustrative scenarios separate. Replace the duplicate deployment ladder with the existing independent and sequential calculator. Distinguish the two reduction conditions from the CAPE reference and isolate simulated scores from observed warnings.
+- Use the same grades across index and market views. Preserve thresholds and v5 scores. No changes to workflows, historical records, repository visibility, external data sources or credentials.
+- Independent QA passed the updated browser suite (443 cases) and tested 6,804 scenario results. Core tests passed (245 cases). Checked four tabs at widths 320, 360, 390, 430 and 1280. Snapshot and publication gates passed locally. Verify both existing Pages deployments through the release checks.
+- Roll back by reverting this release PR while retaining daily data. No repository migration or change to scheduled jobs.

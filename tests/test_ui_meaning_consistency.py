@@ -246,15 +246,21 @@ def test_no_stale_vix_30_literals_remain():
     assert "VIX 20·30" not in HTML and "경계 해당: 30↑" not in HTML and "VIX 30 이상" not in HTML
 
 
-def test_plan_rows_do_not_forbid_the_cash_deployment_the_ladder_prescribes(page):
-    rows = page.evaluate("() => [PLAN_ROWS.B[1], PLAN_ROWS.C[1]]")
-    for t in rows:
-        assert "D·E" in t or "D·E 규칙" in t, t            # '투입을 늘리지 않는다'는 문장은 D·E 예외를 함께 적어야 한다
+def test_only_market_states_are_lettered_and_rebalancing_is_separate(page):
+    assert page.evaluate("Object.keys(PLAN_ROWS)") == ['A', 'B', 'C']
+    summary = page.locator("#sum-body").inner_text()
+    plan = page.locator("#plan-body").inner_text()
+    assert "정기 매수와 비중 조정은 별개" in summary
+    assert "실제 비중 미확인" in plan and "65~75%" in plan
+    assert "해당하지 않는 상황" not in HTML and "D·E" not in HTML
+    assert page.locator("#scenario-guide").count() == 1
+    assert page.locator("#reduce-grid .reduce-rule").count() == 2
+    assert "집계에서 제외" in page.locator("#reduce-foot summary").inner_text()
 
 
 def test_score_panel_states_which_advice_wins(page):
     txt = page.evaluate("() => document.getElementById('score-details').innerText")
-    assert "지금 할 일’을 따르세요" in txt or "지금 할 일'을 따르세요" in txt
+    assert "기본 계획은 위 ‘지금 할 일’" in txt and "실제 매수 지시가 아니에요" in txt
 
 
 # ===================== 금리·달러·환율·신용: 값 격자 일관성 =====================
@@ -405,7 +411,7 @@ def test_sp_text_matches_the_state(page):
         r2.update(drawdown_pct=dd, close=100.0, sma200=90.0 if up else 110.0, high=100.0 / (1 - dd / 100), on=on)
         return _rows(page, d)
     on = mk(12.0, False, True)["rows"]["sp"]
-    assert "이미 해당해요" in on["mean"] and "C 행" in on["act"] and "손절하지 않아요" in on["act"]
+    assert "이미 해당해요" in on["mean"] and "조정장(C)" in on["act"] and "손절하지 않아요" in on["act"]
     near = mk(9.6, False, False)
     assert "0.4%p 모자라요" in near["rows"]["sp"]["mean"] and "0.4%p 남았어요" in near["line"]
     above = mk(6.0, True, False)["rows"]["sp"]
@@ -501,3 +507,56 @@ def test_banner_has_no_hardcoded_percentile_numbers():
     import re
     seg = HTML[HTML.index("risks.push('CAPE"): HTML.index("risks.push('신용 스프레드")]
     assert not re.search(r"(cape|spread|fg)\s*>=\s*\d", seg)
+
+
+@pytest.mark.parametrize("alerts,watches,expected", [(0,0,False), (0,2,False), (0,3,True), (1,0,True)])
+def test_caution_cutoffs(page, alerts, watches, expected):
+    assert page.evaluate("([a,w])=>meetsCaution(a,w)", [alerts,watches]) is expected
+
+
+@pytest.mark.parametrize("dd,below,expected", [(4.9623,False,"0/2"),(6.01,True,"1/2"),(10,False,"1/2"),(10,True,"2/2")])
+def test_correction_requires_both_conditions(page, dd, below, expected):
+    d = copy.deepcopy(BASE)
+    d["reduction_signals"]["R2"].update(drawdown_pct=dd, close=100-dd,
+        high=100, sma200=101-dd if below else 100-dd, on=below and dd >= 10)
+    state, text = page.evaluate("""d=>{
+        const old = todayData;
+        try {
+          todayData=d;
+          const st=planState();
+          return [st.cur,correctionRuleText(st.r2)];
+        } finally { todayData=old; }
+    }""", d)
+    assert expected in text
+    assert (state == "C") == (expected == "2/2")
+
+
+def test_display_near_boundaries(page):
+    assert page.evaluate("dropText(4.9623)") == "4.96"
+    assert page.evaluate("Number(dropText(9.999)) < 10 && Number(rankText(89.999)) < 90")
+    assert "0.01%p 미만" in page.evaluate("judgeSp({close:90.001, high:100, drawdown_pct:9.999, sma200:91, on:false}).read")
+
+
+def test_simulation_keeps_observed_state(page):
+    before = page.locator("#sum-body").inner_text(), page.locator("#risk-list").inner_text()
+    page.evaluate("""()=>{const el=document.getElementById('in-per');el.value=el.valueAsNumber>=90?10:99;return recalc()}""")
+    try:
+        assert "가정값" in page.locator("#score-mode").inner_text()
+        assert before == (page.locator("#sum-body").inner_text(), page.locator("#risk-list").inner_text())
+    finally:
+        page.evaluate("async()=>{await loadTodayData(); afterLoad()}")
+    assert "수집값 기준" in page.locator("#score-mode").inner_text()
+
+
+@pytest.mark.parametrize("value,tag", [("64.999","<65.00%"),("65","65.00%"),("75","75.00%"),("75.001",">75.00%")])
+def test_weight_edges(page, value, tag):
+    page.locator("#scenario-guide summary").click()
+    field=page.get_by_label("현재 주식 비중 (%)")
+    try:
+        field.fill(value)
+        row = page.locator("#stress-path tbody tr").first
+        assert row.locator("td").nth(2).inner_text() == tag
+        assert (row.locator("td").nth(3).inner_text()=="유지") == (65<=float(value)<=75)
+    finally:
+        field.fill("70")
+        page.locator("#scenario-guide summary").click()
