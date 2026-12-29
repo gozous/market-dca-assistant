@@ -73,6 +73,12 @@
   .mkt-b.s0{background:rgba(60,170,110,.18); color:#3caa6e;} .mkt-b.s1{background:rgba(230,160,0,.22); color:#e0a526;} .mkt-b.s2{background:rgba(214,69,65,.18); color:#ff928c;} .mkt-b.si,.mkt-b.sn{background:rgba(127,127,127,.18);}
   #pane-score > .panel + .panel{margin-top:14px}
   #pane-score > .panel > .panel-label{font:600 16px/1.5 var(--display);letter-spacing:0;color:var(--text);margin-bottom:9px}
+  .decision-context{margin-top:10px;font-size:14px;color:#cedbf2;line-height:1.65}
+  .decision-context strong{color:#fff}
+  .decision-context .pending{color:#ffdb92}
+  #sum-body{word-break:keep-all;overflow-wrap:anywhere}
+  #sum-body .evidence{color:#bdcbe2}
+  #sum-body .decision-action{margin:12px 0}
   .decision-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:19px;font-weight:700}
   .decision-title small{font-size:13px;padding:2px 9px;border-radius:6px;background:#243653;color:#d2e5ff}
   .evidence{margin:9px 0;color:var(--text-dim);line-height:1.7}
@@ -296,7 +302,7 @@
   <section class="tab-pane" id="pane-score" role="tabpanel" aria-labelledby="tab-score">
   <div class="panel" id="sum-panel">
     <div class="panel-label">시장 판정과 대응</div>
-    <div id="sum-body" style="font-size:14px; line-height:1.8; color:var(--text);">불러오는 중…</div>
+    <div id="sum-body" aria-live="polite" style="font-size:14px; line-height:1.8; color:var(--text);">불러오는 중…</div>
   </div>
 
   <div class="panel" id="plan-panel">
@@ -327,12 +333,12 @@
     <div class="panel gauge-panel">
       <div class="panel-label">Composite Score</div>
       <svg id="gauge" viewBox="0 0 300 175" width="100%" height="175"></svg>
-      <div class="gauge-readout"><span id="score-num">0</span><small>/100</small></div>
+      <div class="gauge-readout"><span id="score-num">—</span><small>/100</small></div>
       <div class="gauge-zone-tag" id="zone-tag">—</div>
       <div class="hero-stats">
         <div class="hero-stat" style="flex:1 1 100%;">
           <div class="lbl">참고 매수 비중 (평소 정기 매수액 = 100% · 검증 미완료)</div>
-          <div class="val accent" id="buy-pct">0%</div>
+          <div class="val accent" id="buy-pct">—</div>
           <div class="notice" style="font-size:12px; line-height:1.6; color:var(--text-dim); margin-top:6px;">평소 정기 매수액이 100만 원이면 50%는 50만 원이라는 뜻이에요. <b>보유 주식의 목표 비중과는 별개예요.</b><br>공포·탐욕을 포함한 현행 점수의 장기 성과는 아직 확인되지 않았어요. 수집한 점수 이력은 검증 기록 탭에서 볼 수 있어요.</div>
         </div>
       </div>
@@ -357,7 +363,7 @@
         <div class="name">기술적<span class="sub">TECHNICAL · 30</span><span class="dq-badge" id="dq-tech"></span></div>
         <div class="bar-track"><div class="bar-fill" id="bar-tech" style="background:var(--zone-1)"></div></div>
         <div class="points"><b id="pts-tech">0</b>/30</div>
-        <input type="range" class="dir-asc" id="in-drawdown" step="any" min="0" max="45" value="8" oninput="recalc()">
+        <input type="range" class="dir-asc" id="in-drawdown" aria-label="가정값 · 낙폭 (%)" step="any" min="0" max="45" value="8" oninput="recalc()">
         <div class="dir-labels"><span>낮은 하락 (점수 낮음)</span><span>깊은 하락 (점수 높음)</span></div>
         <div class="explain" id="exp-tech">최근 1년 최고가보다 8% 낮은 가격이에요</div>
         <div class="hist" id="hist-tech"></div>
@@ -367,7 +373,7 @@
         <div class="name">밸류에이션<span class="sub">VALUATION · 20</span><span class="dq-badge" id="dq-val"></span></div>
         <div class="bar-track"><div class="bar-fill" id="bar-val" style="background:var(--zone-1)"></div></div>
         <div class="points"><b id="pts-val">0</b>/20</div>
-        <input type="range" class="dir-desc" id="in-per" step="any" min="0" max="100" value="55" oninput="recalc()">
+        <input type="range" class="dir-desc" id="in-per" aria-label="가정값 · CAPE 백분위" step="any" min="0" max="100" value="55" oninput="recalc()">
         <div class="dir-labels"><span>저평가 (점수 높음)</span><span>고평가 (점수 낮음)</span></div>
         <div class="explain" id="exp-val">최근 30년 주가 수준과 비교하면 지금은 비싼 편이에요(상위 45%)</div>
         <div class="hist" id="hist-val"></div>
@@ -377,7 +383,7 @@
         <div class="name">공포·탐욕<span class="sub">FEAR & GREED · 20</span><span class="dq-badge" id="dq-fear"></span></div>
         <div class="bar-track"><div class="bar-fill" id="bar-fear" style="background:var(--zone-1)"></div></div>
         <div class="points"><b id="pts-fear">0</b>/20</div>
-        <input type="range" class="dir-desc" id="in-feargreed" step="any" min="0" max="100" value="55" oninput="recalc()">
+        <input type="range" class="dir-desc" id="in-feargreed" aria-label="가정값 · 공포·탐욕 점수" step="any" min="0" max="100" value="55" oninput="recalc()">
         <div class="dir-labels"><span>공포 (점수 높음)</span><span>탐욕 (점수 낮음)</span></div>
         <div class="explain" id="exp-fear">지금 투자 심리는 '보통' 상태예요</div>
         <div class="hist" id="hist-fear"></div>
@@ -387,7 +393,7 @@
         <div class="name">신용(Baa 스프레드)<span class="sub">CREDIT SPREAD · 10</span><span class="dq-badge" id="dq-rate"></span></div>
         <div class="bar-track"><div class="bar-fill" id="bar-rate" style="background:var(--zone-1)"></div></div>
         <div class="points"><b id="pts-rate">0</b>/10</div>
-        <input type="range" class="dir-asc" id="in-spread" step="any" min="0" max="100" value="30" oninput="recalc()">
+        <input type="range" class="dir-asc" id="in-spread" aria-label="가정값 · Baa 스프레드 백분위" step="any" min="0" max="100" value="30" oninput="recalc()">
         <div class="dir-labels"><span>안정 (점수 낮음)</span><span>스프레드 확대 (점수 높음)</span></div>
         <div class="explain" id="exp-rate">회사채 시장 분위기는 안정적인 편이에요(하위 30%)</div>
         <div class="hist" id="hist-rate"></div>
@@ -397,7 +403,7 @@
         <div class="name">경기<span class="sub">MACRO · 10</span><span class="dq-badge" id="dq-macro"></span></div>
         <div class="bar-track"><div class="bar-fill" id="bar-macro" style="background:var(--zone-1)"></div></div>
         <div class="points"><b id="pts-macro">0</b>/10</div>
-        <input type="range" class="dir-desc" id="in-ism" step="any" min="-15" max="15" value="8" oninput="recalc()">
+        <input type="range" class="dir-desc" id="in-ism" aria-label="가정값 · 필라델피아 연은 제조업지수" step="any" min="-15" max="15" value="8" oninput="recalc()">
         <div class="dir-labels"><span>위축 (점수 높음)</span><span>확장 (점수 낮음)</span></div>
         <div class="explain" id="exp-macro">제조업 경기는 지금 확장 국면이에요</div>
         <div class="hist" id="hist-macro"></div>
@@ -708,7 +714,8 @@ function vixRangeText(){ return `${TH.VIX0} 미만 안정, ${TH.VIX0}~${TH.VIX1}
 
 /* ── 같은 방식의 판정 함수(금리·달러·환율·신용): 단계·이유·조언을 한 곳에서 만들고 ①·③이 읽는다 ── */
 function seriesChange(series, kind, n = 20){     // 최근 n거래일 전 대비 변화. ①과 ③이 같은 기간(20거래일)을 쓴다
-  const sr = (Array.isArray(series) ? series : []).map(Number).filter(Number.isFinite);
+  const sr = Array.isArray(series) ? series.slice(-n-1) : [];
+  if (!sr.every(Number.isFinite)) return null;
   if (sr.length <= n) return null;
   const prev = sr[sr.length - 1 - n], cur = sr[sr.length - 1];
   return kind === 'diff' ? cur - prev : (prev ? (cur / prev - 1) * 100 : null);
@@ -922,10 +929,11 @@ const MACRO_CARDS = [
   {id:'hy',     key:'hy_oas',  digits:2, unit:'%',  kind:'diff'},
 ];
 function macroChangeText(item, card){
+  if (Array.isArray(item?.series) && !item.series.slice(-21).every(Number.isFinite)) return '변화 계산 보류 · 중간 관측값 누락';
   const ser = item && Array.isArray(item.series) ? item.series.filter(Number.isFinite) : [];
   if (ser.length < 2) return '';
-  const k = Math.min(21, ser.length - 1), prev = ser[ser.length - 1 - k], cur = ser[ser.length - 1];
-  const label = k >= 20 ? '약 1개월 전' : `${k}개 관측 전`;
+  const k = Math.min(20, ser.length - 1), prev = ser[ser.length - 1 - k], cur = ser[ser.length - 1];
+  const label = k >= 20 ? '20개 관측 전' : `${k}개 관측 전`;
   // 반올림한 값 기준으로 부호를 정한다(−0.00 방지)
   const fmt = (x, d, unit) => { const t = Math.abs(x).toFixed(d); return Number(t) === 0 ? `${t}${unit} (변화 거의 없음)` : `${x > 0 ? '+' : '−'}${t}${unit}`; };
   if (card.kind === 'diff') return `${label} 대비 ${fmt(cur - prev, 2, '%p')}`;
@@ -1054,6 +1062,8 @@ function renderMacroStrategy(payload){
 function renderMacroExtras(payload){
   const hold = guidanceHold(payload);
   const macro = (payload && payload.price_snapshot && payload.price_snapshot.macro) || null;
+  const observed = Object.fromEntries(Object.entries(macro || {}).filter(([key,item]) =>
+    item && !macroItemText(item,'',2,MACRO_MAX_AGE_DAYS[key]).stale));
   MACRO_CARDS.forEach(card => {
     const item = macro && macro[card.key];
     const chg = document.getElementById(`${card.id}-chg`);
@@ -1065,10 +1075,11 @@ function renderMacroExtras(payload){
     else if (cap) cap.textContent = item && Number.isFinite(item.value) ? '추이 정보 없음(다음 자동 갱신 후 표시)' : '';
     const note = document.getElementById(`${card.id}-note`);
     if (note) {
-      note.textContent = macroNote(card, macro, payload);
+      const blocked = hold || (Number.isFinite(item?.value) && !observed[card.key]);
+      note.textContent = blocked ? '기준일과 값 확인 전까지 해석을 보류해요.' : macroNote(card, observed, payload);
       let act = document.getElementById(`${card.id}-act`);
       if (!act) { act = document.createElement('div'); act.id = `${card.id}-act`; note.insertAdjacentElement('afterend', act); }
-      const a = hold ? null : macroAction(card, macro);
+      const a = blocked ? null : macroAction(card, observed);
       act.className = a ? ('macro-act' + (a.warn ? ' warn' : '')) : '';
       act.innerHTML = a ? a.text : '';
     }
@@ -1089,6 +1100,14 @@ const LEGACY_SUBST = ['fallback_neutral', 'derived_from_vix'];
 // 이 파일이 최소한 읽을 수 있는 형태인지 검사한다. 읽을 수 없으면 이유(문자열), 괜찮으면 null. (일부 항목 없음은 문제가 아니다)
 function payloadProblem(p){
   if (!p || typeof p !== 'object' || Array.isArray(p)) return '데이터 형식 오류';
+  const ps = p.price_snapshot;
+  const nd = ps?.nasdaq100_drawdown_pct;
+  if (nd != null && (!Number.isFinite(nd) || nd < 0 || nd > 100)) return '나스닥 100 낙폭 형식 오류';
+  if (ps && ['sp500_series','nasdaq100_series'].some(key => ps[key] != null && !Array.isArray(ps[key])))
+    return '지수 시계열 형식 오류';
+  if (ps?.macro && Object.values(ps.macro).some(item => item &&
+      ((item.value != null && !Number.isFinite(item.value)) || (item.series != null && !Array.isArray(item.series)))))
+    return '거시 지표 형식 오류';
   if (!p.inputs || typeof p.inputs !== 'object') return '입력값(inputs) 없음 또는 옛 형식';
   return null;
 }
@@ -1224,9 +1243,33 @@ function validSignals(p){
     r.on === (r.close < r.sma200 && dd >= 10);
 }
 
+// Check the published v5 calculation independently before enabling an experiment.
+function scoreMatches(p){
+  const input = p.inputs, stored = p.result;
+  if (p.rules_version !== 'v5-baa-credit-2026-10-31' || unavailableKeys(p).length ||
+      SCORE_INPUT_KEYS.some(k => p.data_quality?.[k] !== 'live') ||
+      input.fear_greed < 0 || input.fear_greed > 100 || Math.abs(input.ism) > 100) return false;
+  const computed = localCompute(input);
+  // Python exports one decimal (ties to even). Compare the unrounded calculation
+  // within half an output unit, but require the exact bucket and warning set.
+  const same = (raw, value) => Number.isFinite(value) && Math.abs(raw - value) <= 0.050000000001 &&
+    Math.abs(value * 10 - Math.round(value * 10)) < 1e-9;
+  const keys = ['technical','valuation','fear_greed','rate_credit','macro'];
+  return same(computed.total_score, stored?.total_score) && computed.buy_pct === stored.buy_pct &&
+    JSON.stringify(computed.risk_warnings) === JSON.stringify(stored.risk_warnings) &&
+    keys.every((k,i) => {
+      const row = stored.sub_scores?.[k];
+      return row?.raw_value === input[SCORE_INPUT_KEYS[i]] &&
+        row.max_score === computed.sub_scores[k].max_score && same(computed.sub_scores[k].score, row.score);
+    });
+}
 function evidenceHold(p){
   if (!validSignals(p)) return '추세 신호와 근거를 확인할 수 없어 판단을 보류합니다.';
   if (!validPriceCheck(p)) return '종가 교차 검증 근거를 확인할 수 없어 판단을 보류합니다.';
+  if (!scoreMatches(p)) return '저장된 점수·경고와 화면 계산 또는 규칙을 대조할 수 없어 판단을 보류합니다.';
+  const vix = p.price_snapshot.macro?.vix;
+  if (Number.isFinite(p.inputs.vix) && (p.inputs.vix !== vix?.value || vix.date !== p.price_snapshot.sp500_date))
+    return 'VIX 관측값과 경고 입력의 일치 여부를 확인할 수 없어 판단을 보류합니다.';
   return '';
 }
 
@@ -1308,12 +1351,14 @@ function setUpdatedBadge(payload){
   });
   const delivery = deliveryStatus(payload) || evidenceHold(payload);
   const hyMissing = !Number.isFinite(payload.inputs?.hy_3y_percentile);
-  const issueCount = scoreMissing.length + macroIssues.length + priceIssues.length + Number(!!delivery) + Number(hyMissing);
+  const pending = !delivery && payload.price_crosscheck?.last_checked_date !== snapP.sp500_date;
+  const issueCount = Number(pending) + scoreMissing.length + macroIssues.length + priceIssues.length + Number(!!delivery) + Number(hyMissing);
   dot.style.background = issueCount ? getCss('--warn') : getCss('--zone-4');
   dot.style.boxShadow = `0 0 6px ${dot.style.background}`;
   const ts = payload.generated_at_utc ? new Date(payload.generated_at_utc).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}) + ' KST' : '시각 미상';
   const parts = [];
   if (delivery) parts.push(delivery);
+  if (pending) parts.push('최신 종가 대조 대기');
   if (hyMissing) parts.push('참고용 하이일드 백분위 없음');
   if (scoreMissing.length) parts.push(`점수 항목 조회 실패 ${scoreMissing.length}개 · 점수 산출 불가`);
   if (macroIssues.length) parts.push(`매크로 조회 실패/오래됨 ${macroIssues.length}개`);
@@ -1323,7 +1368,7 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-12-28.1';
+const APP_VERSION = '2026-12-30.1';
 // Recheck an open dashboard without resetting sliders or silently changing the data.
 function refreshDelivery(){
   if (!todayData) return;
@@ -1332,13 +1377,7 @@ function refreshDelivery(){
   const hold = guidanceHold(todayData);
   if (hold !== lastGuidanceHold) {
     lastGuidanceHold = hold;
-    if (hold) {
-      for (const id of ['sp-dd','nd-dd']) {
-        const el = document.getElementById(id);
-        if (el.textContent.startsWith('최근 1년')) el.textContent = el.textContent.split(' · ')[0] + ' · 판단 보류';
-        el.className = 'idx-drawdown';
-      }
-    }
+    recalc();
     renderReduction(); renderMarket(); renderPlan(); renderSummary(); renderMacroExtras(todayData);
   }
 }
@@ -1447,6 +1486,10 @@ function localCompute(inputs){
 }
 
 /* ---------------- Apply result (shared by API + local paths) ---------------- */
+function formatScore(total){
+  const edge = [20,40,60,80].find(x => Number(total.toFixed(1)) === x);
+  return edge != null && total !== edge ? (total > edge ? '>' : '<') + edge : total.toFixed(1);
+}
 function applyResult(data, dd, missingKeys, simulated=false){
   const miss = Array.isArray(missingKeys) ? missingKeys : [];
   const s = data.sub_scores;
@@ -1479,9 +1522,8 @@ function applyResult(data, dd, missingKeys, simulated=false){
   });
 
   const total = data.total_score;
-  const edge = [20,40,60,80].find(x => Math.abs(total-x) < 0.05);
-  const scoreText = edge != null && total !== edge ? (total > edge ? '>' : '<') + edge : total.toFixed(1);
-  const evidence = todayData && evidenceHold(todayData);
+  const scoreText = formatScore(total);
+  const evidence = guidanceHold(todayData);
   const unavailable = miss.length > 0 || !!evidence;
   if (unavailable) {
     const sn = document.getElementById('score-num'); sn.textContent = '—'; sn.style.color = '';
@@ -1512,10 +1554,13 @@ function applyResult(data, dd, missingKeys, simulated=false){
   const skipped = (evidence ? '<li class="none-msg">' + esc(evidence) + '</li>' : '') +
     (noVix ? '<li class="none-msg">VIX 자료가 없어 과열 여부를 확인할 수 없어요.</li>' : '') +
     (miss.length ? `<li class="none-msg">조회에 실패한 항목(${esc(miss.map(k => KEY_LABEL[k]).join(', '))})은 경고를 판단하지 못했어요.</li>` : '');
-  const warnings = simulated ? localCompute({...todayData.inputs, vix:currentVix, __missing:miss}).risk_warnings : data.risk_warnings;
+  const warnings = evidence ? [] : simulated ? localCompute({...todayData.inputs, vix:currentVix, __missing:miss}).risk_warnings : data.risk_warnings;
   if(warnings.length){
     banner.classList.remove('none');
     document.getElementById('risk-list').innerHTML = warnings.map(r=>`<li>${r}</li>`).join('') + skipped;
+  } else if (evidence) {
+    banner.classList.remove('none');
+    document.getElementById('risk-list').innerHTML = skipped;
   } else if (unavailable || noVix) {
     banner.classList.remove('none');
     document.getElementById('risk-list').innerHTML = `<li class="none-msg">조회된 항목에서는 해당되는 경고가 없어요.</li>` + skipped;
@@ -1588,6 +1633,8 @@ async function recalc(){
   const simulated = todayData && SCORE_INPUT_KEYS.some(k =>
     !miss.includes(k) && Math.abs(inputs[k] - todayData.inputs[k]) > 1e-8);
   const mode = document.getElementById('score-mode');
+  const hold = guidanceHold(todayData);
+  Object.values(CARD_KEYS).forEach(([,id]) => { document.getElementById(id).disabled = !!hold; });
   mode.classList.toggle('simulated', !!simulated);
   mode.textContent = simulated
     ? '가정값으로 계산 중 · 상단 경고와 시장 판정, 지수, 검증 기록은 원래 데이터를 유지해요. '
@@ -1598,7 +1645,16 @@ async function recalc(){
     reset.onclick = resetToTodayData;
     mode.append(reset);
   }
+  if (hold) mode.textContent = hold + ' 새로고침 후 자료를 확인하세요.';
   applyResult(localCompute(inputs), dd, miss, simulated);
+  if (hold) {
+    document.querySelectorAll('.exp-more').forEach(e => e.remove());
+    for (const key of ['tech','val','fear','rate','macro']) {
+      document.getElementById('pts-'+key).textContent = '—';
+      document.getElementById('bar-'+key).style.width = '0%';
+      document.getElementById('exp-'+key).textContent = '점수 해석 보류';
+    }
+  }
   renderCardQuality();
   // 조회 실패 항목의 슬라이더는 의미가 없으므로 숨긴다(성공한 항목은 그대로 만져 볼 수 있다)
   Object.entries(CARD_KEYS).forEach(([card,[key,id]]) => { const el = document.getElementById(id); if (el) el.style.visibility = miss.includes(key) ? 'hidden' : ''; });
@@ -1606,6 +1662,11 @@ async function recalc(){
 
 // latest.json이 없으면 샘플 값을 실제 점수처럼 보여주지 않고 '데이터 없음'을 표시한다.
 function renderNoData(){
+  document.querySelectorAll('.exp-more').forEach(e => e.remove());
+  for (const key of ['sp','nd']) {
+    for (const id of ['price','dd','cap','spark']) document.getElementById(key+'-'+id).replaceChildren();
+    document.getElementById(key+'-price').textContent = '조회 실패';
+  }
   document.getElementById('score-mode').textContent = '데이터 없음 · 점수 실험을 사용할 수 없어요.';
   ['score-num'].forEach(id => { const e = document.getElementById(id); e.textContent = '—'; e.style.color = ''; });
   document.getElementById('zone-tag').textContent = '데이터 없음';
@@ -1658,7 +1719,18 @@ async function fetchCsv(url){
     if (!res.ok) return {missing: true};
     const text = await res.text();
     if (/^\s*<(!doctype|html)/i.test(text)) return {broken: 'CSV가 아닌 응답(HTML)'};
-    return csvToObjects(text);
+    const csv = csvToObjects(text);
+    if (!csv.broken && todayData?.score_status === 'complete') {
+      const run = url.endsWith('_runs.csv');
+      const tail = run ? csv.items?.slice().reverse().find(r=>['recorded','kept_existing'].includes(r.status))
+        : csv.items?.at(-1);
+      if (!tail || tail.sp500_date !== todayData.price_snapshot?.sp500_date ||
+          tail.rules_version !== todayData.rules_version ||
+          (run && (tail.run_utc !== todayData.generated_at_utc ||
+            num(tail.total_score) !== todayData.result?.total_score || num(tail.buy_pct) !== todayData.result?.buy_pct)))
+        return {broken:'현재 자료와 기록의 기준이 달라요. 새로고침 후 다시 확인하세요.'};
+    }
+    return csv;
   } catch (e) { return {missing: true}; }
 }
 const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
@@ -1714,35 +1786,48 @@ async function loadOos(){
   if (!runs.missing && !runs.broken && runs.items) {
     runs.items.forEach(r => {
       const st = (r.status || 'legacy').trim();
-      if (st === 'failed') r_fail++; else { r_ok++; if (st === 'kept_existing') r_kept++; if (st === 'replaced_incomplete') r_rep++; }
+      if (st === 'failed' || st === 'incomplete') r_fail++; else { r_ok++; if (st === 'kept_existing') r_kept++; if (st === 'replaced_incomplete') r_rep++; }
     });
     recent = runs.items.slice(-8).reverse();
   }
   const runsInfo = runs.missing || runs.broken
     ? '<div class="oos-msg">실행 이력 파일(history_oos_runs.csv)을 읽지 못했어요.</div>'
     : `<div class="oos-scroll"><table class="oos-table"><thead><tr><th>실행 시각(UTC)</th><th>상태</th><th>메모</th></tr></thead><tbody>${
-        recent.map(r => { const st = (r.status || 'legacy').trim(); const lab = ({recorded:'기록', kept_existing:'기존 행 보존(재실행)', replaced_incomplete:'불완전 행 교체(이전 규칙)', incomplete:'점수 산출 불가(공식 기록 안 함)', failed:'실패', legacy:'이전 형식'})[st] || st;
-          return `<tr><td>${esc((r.run_utc || '').replace('T',' ').slice(0,19))}</td><td class="${st === 'failed' ? 'oos-fail' : ''}">${esc(lab)}</td><td style="white-space:normal;text-align:left;">${esc(r.note || '')}</td></tr>`; }).join('')
+        recent.map(r => { const st = (r.status || 'legacy').trim(); const lab = ({recorded:'기록', kept_existing:'기존 행 보존(재실행)', replaced_incomplete:'불완전 행 교체(이전 규칙)', incomplete:'미완료 · 점수 산출 불가(공식 기록 안 함)', failed:'실패', legacy:'이전 형식'})[st] || st;
+          return `<tr><td>${esc((r.run_utc || '').replace('T',' ').slice(0,19))}</td><td class="${['failed','incomplete'].includes(st) ? 'oos-fail' : ''}">${esc(lab)}</td><td style="white-space:normal;text-align:left;">${esc(r.note || '')}</td></tr>`; }).join('')
       }</tbody></table></div>`;
 
   const pts = days.map(r => ({d: r.sp500_date, score: num(r.total_score), close: num(r.sp500_close)}));
+  const recordedScore = row => {
+    const displayed = num(row.total_score);
+    if (displayed == null) return '—';
+    if (row.rules_version === 'v5-baa-credit-2026-10-31' && [20,40,60,80].includes(displayed)) {
+      const inputs = Object.fromEntries(SCORE_INPUT_KEYS.map(k=>[k,num(row[k])]));
+      if (Object.values(inputs).every(Number.isFinite)) {
+        const raw = localCompute(inputs).total_score;
+        if (Math.abs(raw-displayed) <= 0.050000000001) return formatScore(raw);
+      }
+    }
+    return displayed.toFixed(1);
+  };
   const tableRows = days.slice().reverse().slice(0, 12).map(r => {
     const n = substCount(r);
-    return `<tr><td>${esc(r.sp500_date)}</td><td>${esc(num(r.total_score) == null ? '—' : num(r.total_score).toFixed(1))}</td><td>${esc(r.buy_pct || '—')}%</td><td>${esc(num(r.sp500_close) == null ? '—' : num(r.sp500_close).toLocaleString('ko-KR'))}</td><td class="${n ? 'oos-fail' : ''}">${n ? n + '개 대체' : '없음'}</td><td style="white-space:normal;text-align:left;">${esc((r.risk_warnings || '').replace(/;/g, ', ') || '—')}</td></tr>`;
+    return `<tr><td>${esc(r.sp500_date)}</td><td>${esc(recordedScore(r))}</td><td>${esc(r.buy_pct || '—')}%</td><td>${esc(num(r.sp500_close) == null ? '—' : num(r.sp500_close).toLocaleString('ko-KR'))}</td><td class="${n ? 'oos-fail' : ''}">${n ? n + '개 대체' : '없음'}</td><td style="white-space:normal;text-align:left;">${esc((r.risk_warnings || '').replace(/;/g, ', ') || '—')}</td></tr>`;
   }).join('');
 
   box.innerHTML = `
     <div class="oos-grid">
       <div class="oos-card"><div class="lbl">공식 기록 (시장일 기준)</div><div class="val">${days.length}일</div><div class="sub">${esc(first)} ~ ${esc(last)}${dupes ? `<br>같은 시장일 중복 ${dupes}행은 제외(첫 행 유지)` : ''}${skippedNoDate ? `<br>시장일 없는 ${skippedNoDate}행 제외` : ''}</div></div>
       <div class="oos-card"><div class="lbl">최소 2년 기준 진행</div><div class="val">${spanDays}일 / ${OOS_TARGET_DAYS}일</div><div class="oos-bar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="sub">기간만 채운다고 검증이 끝나는 건 아니에요.</div></div>
-      <div class="oos-card"><div class="lbl">하락 10% 이상 구간 포함?</div><div class="val">${ddOk ? '포함됨' : '아직 없음'}</div><div class="sub">기록 중 최대 낙폭 ${maxDd.toFixed(1)}% (S&amp;P500, 최근 252거래일 최고가 대비)</div></div>
+      <div class="oos-card"><div class="lbl">하락 10% 이상 구간 포함?</div><div class="val">${ddOk ? '포함됨' : '아직 없음'}</div><div class="sub">기록 중 최대 낙폭 ${dropText(maxDd)}% (S&amp;P500, 최근 252거래일 최고가 대비)</div></div>
       <div class="oos-card"><div class="lbl">대체값이 섞인 날(이전 규칙 기록)</div><div class="val">${subDays}일</div><div class="sub">전체 ${days.length}일 중. 새 규칙(v2)은 대체값을 쓰지 않아 0일이어야 해요.</div></div>
       <div class="oos-card"><div class="lbl">리스크 경고가 있던 날</div><div class="val">${warnDays}일</div><div class="sub">CAPE·VIX·탐욕·신용 경고 중 하나라도 있던 날</div></div>
-      <div class="oos-card"><div class="lbl">실행 이력</div><div class="val">${r_ok + r_fail}회</div><div class="sub">성공 ${r_ok}회 · <span class="${r_fail ? 'oos-fail' : ''}">실패 ${r_fail}회</span><br>같은 날 재실행(기존 행 보존) ${r_kept}회${r_rep ? ` · 불완전 행 교체 ${r_rep}회` : ''}</div></div>
+      <div class="oos-card"><div class="lbl">실행 이력</div><div class="val">${r_ok + r_fail}회</div><div class="sub">성공 ${r_ok}회 · <span class="${r_fail ? 'oos-fail' : ''}">실패·미완료 ${r_fail}회</span><br>같은 날 재실행(기존 행 보존) ${r_kept}회${r_rep ? ` · 불완전 행 교체 ${r_rep}회` : ''}</div></div>
     </div>
     <div class="panel-label" style="margin-top:8px;">점수와 S&amp;P500</div>
     ${oosLineChart(pts)}
     <div class="panel-label" style="margin-top:18px;">최근 공식 기록 (최신 시장일이 위)</div>
+    <p class="evidence">시장일별 첫 성공 기록이에요. 같은 날 다시 수집하면 현재 화면과 다를 수 있어요. 점수 구간은 반올림 전 값으로 정해요.</p>
     <div class="oos-scroll"><table class="oos-table"><thead><tr><th>시장일</th><th>점수</th><th>평소 매수액 대비 모형 비율</th><th>S&amp;P500</th><th>대체값</th><th>경고</th></tr></thead><tbody>${tableRows}</tbody></table></div>
     <div class="panel-label" style="margin-top:18px;">최근 실행 이력</div>
     ${runsInfo}`;
@@ -1776,7 +1861,7 @@ document.addEventListener('keydown', e => {
 })();
 
 function resetToTodayData(){
-  loadTodayData().then(afterLoad);
+  loadTodayData().then(()=>{ afterLoad(); loadOos(); loadScoreHistory(); });
 }
 function afterLoad(){
   lastGuidanceHold = guidanceHold(todayData);
@@ -1860,7 +1945,7 @@ function renderFacts(){
     }
     if (!html) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.className = 'facts'; el.dataset.k = k; exp.insertAdjacentElement('afterend', el); }
-    el.innerHTML = '<b>오늘 실측값</b><br>' + html;
+    el.innerHTML = '<b>수집 자료 · 관측일 기준</b><br>' + html;
   });
 }
 
@@ -1885,8 +1970,8 @@ function renderBuyValidation(){
     return `<li>${names[k]}: 상관 ${Number(e.rho_all).toFixed(2)}${ci ? ` (95% 구간 ${ci[0].toFixed(2)} ~ ${ci[1].toFixed(2)})` : ''} → <b>${esc(R[k].verdict)}</b></li>`;
   }).join('');
   const per = buyVal.data_checks ? '1991년~' + String(buyVal.data_checks.last).slice(0, 4) : '';
-  body.innerHTML = `점수가 높았던 날 이후 약 6개월(126거래일) S&amp;P 500 수익률이 실제로 더 높았는지 과거(${per})로 한 번 확인했어요. 공포·탐욕 지수는 장기 자료가 없어 뺐어요.<ul style="margin:8px 0 8px 18px; padding:0;">${rows}</ul>` +
-    '<b>읽는 법:</b> “불확실”은 점수가 맞춘다는 근거도, 틀린다는 근거도 충분히 없다는 뜻이에요. 구간마다 방향이 달랐고 큰 하락이 몇 번 안 돼요. 그래서 점수는 시점을 맞추는 도구가 아니라 참고용으로만 보고, 실제 매수는 고정 DCA를 유지해요. 배당·거래비용 제외, 입력값이 발표 당시 값이 아니에요.';
+  body.innerHTML = `점수가 높았던 날 이후 약 6개월(126거래일) S&amp;P 500 수익률이 실제로 더 높았는지 과거(${per})로 한 번 확인했어요. 장기 자료가 없는 공포·탐욕은 제외했고 일부 지표는 시차를 뒀어요. 126거래일 구간이 서로 겹쳐요. 이 검사는 실시간 점수로 정기 매수보다 높은 수익을 냈는지 보여주지 않아요.<ul style="margin:8px 0 8px 18px; padding:0;">${rows}</ul>` +
+    '<b>읽는 법:</b> “불확실”은 점수가 맞춘다는 근거도, 틀린다는 근거도 충분히 없다는 뜻이에요. 구간마다 방향이 달랐고 큰 하락이 몇 번 안 돼요. 점수만으로 정기 매수 계획을 바꿀 근거는 부족해요. 배당·거래비용 제외, 입력값이 발표 당시 값이 아니에요.';
   box.hidden = false;
 }
 let recal = null;
@@ -1910,7 +1995,7 @@ function reduceEvidence(strategy){
   const dc = (st.cagr - h.cagr) * 100;
   const cagr = `연 수익률 차이는 ${dc >= 0 ? '+' : '−'}${Math.abs(dc).toFixed(2)}%p${Math.abs(dc) < 0.5 ? '(거의 같음)' : ''}`;
   const eps = `큰 하락 ${n}번 중 ${ad.episodes_better}번에서 덜 떨어졌어요`;
-  return {text: `${R.period[0].slice(0,4)}~${R.period[1].slice(0,4)}년에 이 규칙으로 주식 비중을 100%에서 80%로 줄였다면: ${mdd}였어요. ${cagr}이고, ${eps}.`, passed: !!ad.all_met};
+  return {text: `${R.period[0].slice(0,4)}~${R.period[1].slice(0,4)}년에 이 규칙으로 주식 비중을 100%에서 80%로 줄였다면: ${mdd}였어요. ${cagr}이고, ${eps}. 주식 보유량 자체가 줄어든 영향도 있어요. 배당·거래비용·현금 이자는 제외했어요.`, passed: !!ad.all_met};
 }
 function reduceCard(name, rule, lines, strategy){
   const on = rule && rule.on, st = on === true ? ['on', '조건 충족'] : on === false ? ['off', '조건 미충족'] : ['na', '판정 불가'];
@@ -1919,9 +2004,9 @@ function reduceCard(name, rule, lines, strategy){
   const distinct = rc && rc.verdict === '대조군과 구별됨';
   const tagText = !ev ? '검증 결과를 불러오지 못했어요'
     : !ev.passed ? '효과가 확인되지 않았어요 · 참고만 하세요'
-    : !rc ? '과거 기록에서는 효과가 있었어요(확정은 아니에요)'
+    : !rc ? '과거 표본의 비교 조건 충족 · 대조 검정 자료 없음'
     : distinct ? '이 표본의 무작위 대조 기준을 통과했어요 · 재현성 미확인'
-    : '과거 기록에서 효과가 있었지만 우연일 수 있어요 · 근거 약함';
+    : '과거 표본에서 무작위 시점과 구별하지 못했어요';
   const tag = `<span class="reduce-tag">${tagText}</span>`;
   const rtag = !rc ? '' : `<div style="margin-top:4px;"><b>우연 검정:</b> 이 규칙과 해당하는 비율·횟수는 같지만 시점은 무작위인 규칙 ${rc.n_controls}개와 비교했어요. 그중 낙폭을 이 규칙만큼(또는 더) 줄인 것이 ${(rc.p_mdd * 100).toFixed(1)}%였어요(5%는 이 검정의 비교선이에요. 여러 규칙을 시험한 영향과 미래 성과는 반영하지 않아요) → <b>${distinct ? '비교선 통과' : '비교선 미통과'}</b>.</div>`;
   const detail = (ev || rc) ? `<div style="margin-top:6px; color:var(--text-dim);">${ev ? `<div style="margin-top:4px;">${esc(ev.text)}</div>` : ''}${rtag}</div>` : '';
@@ -1984,7 +2069,7 @@ function marketRead(d){
     add('sp', 'S&P 500 추세', '200일 평균·낙폭', lv, `종가 ${r2.close.toFixed(0)} · 200일 평균 ${r2.sma200.toFixed(0)}(${r2.close === r2.sma200 ? '평균과 같음' : up ? '평균 위' : '평균 아래'}) · 최근 1년 고점 대비 −${dropText(dd)}%` + (run >= 3 ? ` · ${run}거래일 연속 하락` : '') + (c5 ? ` · 5거래일 전 대비 ${sgn((r2.close / c5 - 1) * 100)}%` : '') + ` (${esc(ps.sp500_date)})`);
   } else add('sp', 'S&P 500 추세', '200일 평균·낙폭', 'sn', '값을 받지 못해 판단하지 않아요');
   /* 나스닥 100 낙폭 */
-  const nd = num(ps.nasdaq100_drawdown_pct), spdd = num(r2.drawdown_pct);
+  const nd = Number.isFinite(ps.nasdaq100_drawdown_pct) ? ps.nasdaq100_drawdown_pct : null, spdd = num(r2.drawdown_pct);
   if (nd !== null && ps.nasdaq100_date && fresh(ps.nasdaq100_date)) {
     add('nd', '나스닥 100', '최근 1년 고점 대비', judgeNd(nd, spdd).level, `고점 대비 −${dropText(nd)}%` + (spdd !== null && nd - spdd >= 3 ? ` (S&P 500보다 ${(nd - spdd).toFixed(1)}%p 더 많이 하락)` : '') + ` (${esc(ps.nasdaq100_date)})`);
   } else add('nd', '나스닥 100', '최근 1년 고점 대비', 'sn', '값이 없거나 오래돼 판단하지 않아요');
@@ -1997,13 +2082,13 @@ function marketRead(d){
   /* 금리 */
   const t10 = mc.us_10y || {}, t2 = mc.us_2y || {};
   if (num(t10.value) !== null && fresh(t10.date, 'us_10y')) {
-    const p20 = last(t10.series, 20), ch = p20 !== null ? t10.value - p20 : null;
+    const ch = seriesChange(t10.series, 'diff');
     add('rate', '미국 금리', '10년물 국채 수익률', judgeRate('10y', t10.value, ch).level, `10년물 ${t10.value.toFixed(2)}%` + (ch !== null ? `(20거래일 전보다 ${sgn(ch, 2)}%p)` : '') + (num(t2.value) !== null && fresh(t2.date) ? ` · 2년물 ${t2.value.toFixed(2)}%` : '') + ` (${esc(t10.date)})`);
   } else add('rate', '미국 금리', '10년물 국채 수익률', 'sn', '값이 없거나 오래돼 판단하지 않아요');
   /* 달러 */
   const dx = mc.dxy || {};
   if (num(dx.value) !== null && fresh(dx.date, 'dxy')) {
-    const p20 = last(dx.series, 20), ch = p20 ? (dx.value / p20 - 1) * 100 : null;
+    const ch = seriesChange(dx.series, 'pct');
     add('usd', '달러지수', '달러 강세 여부', ch === null ? 'sn' : judgeDxy(ch, null).level, `${dx.value.toFixed(2)}` + (ch !== null ? `(20거래일 전보다 ${sgn(ch)}%)` : '') + ` (${esc(dx.date)})`);
   } else add('usd', '달러지수', '달러 강세 여부', 'sn', '값이 없거나 오래돼 판단하지 않아요');
   /* 신용 */
@@ -2064,7 +2149,7 @@ function marketRead(d){
   const graded = items.filter(x => /^s[012]$/.test(x.level)), n2 = graded.filter(x => x.level === 's2').length, n1 = graded.filter(x => x.level === 's1').length;
   const head = !graded.length ? '판단할 자료가 없어요' : (n2 >= PLAN_LIMITS.alert ? '경계에 해당하는 항목이 있어요' : (n1 >= PLAN_LIMITS.watch ? '주의에 해당하는 항목이 많아요' : (n1 >= 1 ? '경계는 없지만 주의에 해당하는 항목이 있어요' : '경계·주의에 해당하는 항목이 없어요')));
   const caution = meetsCaution(n2, n1);
-  const tip = !graded.length ? '' : items.some(x => x.level==='sn') ? '자료가 부족한 항목은 집계에서 빠져 있어요. 누락된 지표부터 확인하세요.' : (caution ? '시장이 흔들릴 때는 하루 사이 가격 차이가 커요. 비중을 조정한다면 한 번에 하기보다 며칠~몇 주에 나눠서 하는 쪽이 가격 부담을 줄여요.' : '경고 수만으로 매매를 결정하지 마세요. 목표 비중과 실제 비중의 차이를 먼저 확인하세요.');
+  const tip = !graded.length ? '' : items.some(x => x.level==='sn') ? '자료가 부족한 항목은 집계에서 빠져 있어요. 누락된 지표부터 확인하세요.' : (caution ? '같은 시장 움직임이 여러 항목에 잡힐 수 있어요. 먼저 내 비중과 예정된 지출을 확인하세요.' : '경고 수만으로 매매를 결정하지 마세요. 목표 비중과 실제 비중의 차이를 먼저 확인하세요.');
   return {items, head, n1, n2, tip, caution, readLine: readLine + readTail, graded: graded.length, alertNames: graded.filter(x => x.level === 's2').map(x => x.name).join(', ')};
 }
 function renderMarket(){
@@ -2086,6 +2171,8 @@ function meetsCaution(alert, watch){
 function planState(){
   const m = marketRead(todayData), r2 = todayData?.reduction_signals?.R2;
   if (!m?.graded || !r2) return null;
+  // Unknown risk indicators could turn an apparent A into B. Never infer safety.
+  if (!r2.on && !m.caution && m.items.some(x=>x.level==='sn' && x.crit)) return null;
   return {m, r2, cur: r2.on ? 'C' : m.caution ? 'B' : 'A'};
 }
 const PLAN_ROWS = {
@@ -2110,13 +2197,38 @@ function renderPlan(){
     '<p>월 1회 주식 평가액을 주식과 현금의 합계로 나눠 확인해요. 목표가 70%라면 <b>65~75%는 유지</b>해요. 65% 미만이거나 75%를 초과할 때만 목표 70%로 나눠서 조정하는 기준이에요.</p>' +
     '<div class="evidence">아래 계산기 입력은 시장 판정에 영향을 주지 않아요.</div>';
 }
+function decisionContext(p, st){
+  const ps = p.price_snapshot, {cur,m} = st;
+  const trend = [5,20].map(n => {
+    const v = seriesChange(ps.sp500_series,'pct',n);
+    if (v === null) return n+'거래일 비교 불가';
+    return n+'거래일 '+(Math.abs(v)<0.005 ? '보합' : _sg(v,2)+'%');
+  }).join(' · ');
+  const lead = m.items.find(x=>x.level==='s2') || m.items.find(x=>x.level==='s1');
+  const driver = lead?.key==='nd' ? '나스닥 100 낙폭 '+dropText(ps.nasdaq100_drawdown_pct)+'% · '+(lead.level==='s2' ? TH.DD2 : TH.DD1)+'% 기준' :
+    lead ? esc(lead.name)+' · '+lead.text : '집계된 항목 모두 주의 기준 미만';
+  const next = cur==='C' ? '종가가 200일 평균 이상이거나 낙폭이 10% 미만이면 A·B를 다시 구분해요.' :
+    cur==='B' ? '조정장 두 조건을 모두 충족하지 않고 경계가 0개이고 주의가 2개 이하면 A로 돌아가요.' :
+    '경계 1개 또는 주의 3개부터 B, 조정장 두 조건이 모두 맞으면 C예요.';
+  const signal = p.result.buy_pct;
+  const meaning = signal > 100 && cur!=='A'
+    ? '시장 경고와 증액 예시가 엇갈려요. 낙폭과 신용 불안이 커지면 역발상 점수도 오를 수 있어요.'
+    : signal === 100 ? '예시 비율이 평소 금액과 같아도 개인의 매수 여력을 보여주지는 않아요.'
+    : '점수는 가격과 심리 등을 이용한 역발상 실험이에요. 시장 구간은 위험을 점검할 때 써요.';
+  return {trend,driver,next,signal,meaning};
+}
 function renderSummary(){
   const el = document.getElementById('sum-body');
   const hold = guidanceHold(todayData);
   if (hold) { el.textContent = hold; return; }
   const st = planState();
-  if (!st) { el.textContent = '판정할 지표가 부족해 시장 판단을 보류합니다.'; return; }
+  if (!st) {
+    const unknown = marketRead(todayData)?.items.filter(x=>x.level==='sn' && x.crit).map(x=>x.name) || [];
+    el.textContent = '판정할 지표가 부족해 시장 판단을 보류합니다. '+unknown.join(', ')+' 자료를 확인하세요.';
+    return;
+  }
   const {m,r2,cur} = st;
+  const ctx = decisionContext(todayData,st);
   const names = level => m.items.filter(x=>x.level===level).map(x=>esc(x.name)).join(', ');
   const missing = names('sn');
   const {alert,watch} = PLAN_LIMITS;
@@ -2124,10 +2236,14 @@ function renderSummary(){
     : cur === 'B' ? `조정장이 아니며, 경계 ${alert}개 이상 또는 주의 ${watch}개 이상이면 B예요.`
     : `조정장에 해당하지 않고 경계가 없으며 주의가 ${watch}개 미만이에요.`;
   el.innerHTML = `<div class="decision-title">${cur} · ${PLAN_ROWS[cur][0]} <small>${esc(todayData.price_snapshot.sp500_date)} 종가 기준</small></div>` +
+    `<div class="decision-context"><strong>핵심 근거</strong> · ${cur==='C' ? 'S&P 500이 200일 평균 아래이고 고점보다 10% 이상 하락' : ctx.driver}</div>` +
+    `<div class="decision-context">S&P 500 · ${ctx.trend}<br><span class="pending">${esc(crosscheckLabel(todayData))}</span></div>` +
+    `<div class="decision-action"><b>지금 할 일</b> · ${PLAN_ROWS[cur][1]}<br>정기 매수와 비중 조정은 별개예요. 실제 주식 비중과 여유 현금은 알 수 없어 추가 투입이나 매도 여부는 판단하지 않아요.</div>` +
     `<div class="evidence"><b>경계 ${m.n2}개</b> ${names('s2')}<br><b>주의 ${m.n1}개</b> ${names('s1')}` +
     (missing ? `<div>자료 부족으로 집계 제외 · ${missing}</div>` : '') +
-    `<p>${why}</p></div><div class="decision-action"><b>지금 할 일</b> · ${PLAN_ROWS[cur][1]} 정기 매수와 비중 조정은 별개예요.</div>` +
-    `<div class="evidence">${correctionRuleText(r2)}</div>` +
+    `<p>${why} 같은 움직임이 여러 지표에 겹칠 수 있어요.</p></div>` +
+    `<div class="evidence">${correctionRuleText(r2)}<p><b>다음 종가에서</b> · ${ctx.next}</p></div>` +
+    `<div class="evidence"><b>수집값 기준 ${esc(formatScore(localCompute(todayData.inputs).total_score))}점 · 평소 금액의 ${ctx.signal}% 예시</b><br>${ctx.meaning} 이 비율로 예정 금액을 바꾸라는 뜻은 아니에요.</div>` +
     `<details class="plan-guide"><summary>A·B·C 판정 기준 보기</summary>` +
     `<p><b>C · 조정장</b> 두 조건을 모두 충족하면 경계·주의 개수와 관계없이 우선 적용해요.</p>` +
     `<p><b>B · 주의 구간</b> C가 아니면서 경계 ${alert}개 이상 또는 주의 ${watch}개 이상일 때예요.</p>` +

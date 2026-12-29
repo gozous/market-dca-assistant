@@ -76,6 +76,24 @@ def validate_data_artifact(data_dir, *, diagnostics_only=False):
     return sorted(names)
 
 
+def check_retained_history(previous, incoming):
+    """The successful commit replaces docs/data, so keep every existing archive intact."""
+    for path in previous.glob("*.csv"):
+        if path.name in {"history_oos.csv", "history_oos_runs.csv"}:
+            continue
+        target = incoming / path.name
+        if not target.is_file():
+            raise ValueError(f"missing prior history: {path.name}")
+        if path.name == "history_reduction_signals.csv":
+            with path.open(encoding="utf-8-sig", newline="") as old, target.open(
+                    encoding="utf-8-sig", newline="") as new:
+                rows = list(csv.reader(old, strict=True))
+                if not rows or list(csv.reader(new, strict=True))[:len(rows)] != rows:
+                    raise ValueError("prior reduction history changed")
+        elif path.read_bytes() != target.read_bytes():
+            raise ValueError(f"archived history changed: {path.name}")
+
+
 def check_run_append(previous, incoming, outcome=None):
     """Do not replace history with a truncated, reordered or rewritten artifact."""
     def rows(root, name="history_oos_runs.csv"):
@@ -105,6 +123,7 @@ def check_run_append(previous, incoming, outcome=None):
         return
     if outcome != "success" or status not in {"recorded", "kept_existing"}:
         raise ValueError("Expected successful run status")
+    check_retained_history(previous, incoming)
     before, after = (rows(root, "history_oos.csv") for root in (previous, incoming))
     if not before or header != ["run_utc", *before[0], "status", "note"]:
         raise ValueError("Unexpected official history schema")

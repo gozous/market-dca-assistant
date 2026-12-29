@@ -41,6 +41,9 @@ def main():
     fixed = fixture_payload()
     snapshot.update(fixed.pop("price_snapshot"))
     payload.update(fixed)
+    snapshot["macro"] = {"vix": {"value": fixed["inputs"]["vix"], "date": snapshot["sp500_date"]}}
+    snapshot["nasdaq100_drawdown_pct"] = 11
+    payload["rules_version"] = "v5-baa-credit-2026-10-31"
     # No network requests and no production DOM modifications.
     for stamp, expected, fault in [
         ("2026-12-19T00:54Z", "2026-12-18(시장일)", None),

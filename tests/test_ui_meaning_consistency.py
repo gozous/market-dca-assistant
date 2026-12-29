@@ -4,6 +4,7 @@ import copy, functools, http.server, json, socketserver, threading
 from pathlib import Path
 
 import pytest
+from score_engine import compute_score
 
 sync_api = pytest.importorskip("playwright.sync_api")
 DOCS = Path(__file__).resolve().parent.parent / "docs"
@@ -140,6 +141,7 @@ HTML = (DOCS / "index.html").read_text(encoding="utf-8")
 def _scenario(page, mutate):
     d = copy.deepcopy(BASE)
     mutate(d)
+    d["result"] = compute_score(d["inputs"]).to_dict()
     return page.evaluate("""d => {
       const m = marketRead(d), lv = {};
       m.items.forEach(x => lv[x.key] = x.level);
@@ -153,6 +155,7 @@ def _scenario(page, mutate):
 def _set_vix(v):
     def f(d):
         it = d["price_snapshot"]["macro"]["vix"]; it["value"] = v; it["series"][-1] = v
+        d["inputs"]["vix"] = v
     return f
 
 
@@ -185,6 +188,7 @@ def _vix_everywhere(page, v):
         it = d["price_snapshot"]["macro"]["vix"]; it["value"] = v; it["series"][-1] = v
         d["inputs"]["vix"] = v
     d = copy.deepcopy(BASE); f(d)
+    d["result"] = compute_score(d["inputs"]).to_dict()
     return page.evaluate("""d => {
       const j = judgeVix(d.price_snapshot.macro.vix.value, d.price_snapshot.macro.vix.series.slice(-6)[0]);
       const m = marketRead(d), row = m.items.find(x => x.key === 'vix');
@@ -222,6 +226,7 @@ def test_vix_advice_is_explanatory_and_never_contradicts_the_plan(page):
 
 def test_macro_box_never_counts_more_alert_items_than_market_panel_marks(page):
     def m(d):
+        d["inputs"]["vix"] = 22.0
         d["price_snapshot"]["macro"]["vix"]["value"] = 22.0; d["price_snapshot"]["macro"]["vix"]["series"][-1] = 22.0
     r = _scenario(page, m)
     for key, label in (("vix", "VIX"), ("rate", "10년 금리"), ("usd", "달러지수"), ("credit", "신용(회사채)")):
@@ -271,6 +276,7 @@ def _set_series(d, key, prev, cur):
 
 
 def _all_screens(page, d):
+    d["result"] = compute_score(d["inputs"]).to_dict()
     return page.evaluate("""d => {
       const m = marketRead(d), lv = {}, mean = {}, act = {};
       m.items.forEach(x => { lv[x.key] = x.level; mean[x.key] = x.mean; act[x.key] = x.act; });
@@ -560,3 +566,57 @@ def test_weight_edges(page, value, tag):
     finally:
         field.fill("70")
         page.locator("#scenario-guide summary").click()
+
+
+def test_decision_safety(page):
+    # Use the published data at its own timestamp. All edits are local in memory.
+    result = page.evaluate("""async () => {
+      const original = todayData, copy = () => JSON.parse(JSON.stringify(original));
+      const text = id => document.getElementById(id).textContent;
+      const frame = () => [text('sum-body'),text('risk-list'),text('oos-body')];
+      const errors = [];
+      try {
+        const before = frame();
+        for (const [,id] of Object.values(CARD_KEYS)) {
+          const e = document.getElementById(id);
+          e.value = e.value === e.min ? e.max : e.min;
+          await recalc();
+          if (JSON.stringify(before)!==JSON.stringify(frame())) errors.push(id);
+        }
+        for (const v of ['87', -1, 101]) {
+          const bad = copy();
+          bad.price_snapshot.nasdaq100_drawdown_pct = v;
+          if (!payloadProblem(bad)) errors.push('nasdaq');
+        }
+        for (const edge of [20,40,60,80]) {
+          if (formatScore(edge-.001)!=='<'+edge || formatScore(edge+.001)!=='>'+edge ||
+              formatScore(edge)!==edge.toFixed(1)) errors.push('bucket');
+        }
+        for (const change of [
+          d=>d.generated_at_utc='2000-01-01T00:00:00Z',
+          d=>d.result.buy_pct++,
+          d=>d.inputs.fear_greed=null,
+          d=>d.price_crosscheck=null
+        ]) {
+          todayData=copy(); change(todayData); refreshDelivery();
+          if (text('buy-pct')!=='산출 불가' || text('score-num')!=='—' ||
+             !text('sum-body').includes('보류') || document.querySelector('.macro-act') ||
+             !document.getElementById('in-per').disabled) errors.push('stale');
+          todayData=original; refreshDelivery();
+        }
+        todayData=null; afterLoad();
+        if (text('sp-dd') || text('nd-dd') || text('sp-spark') || text('buy-pct')!=='—' ||
+            document.querySelector('.exp-more')) errors.push('reset');
+        return errors;
+      } finally { await loadTodayData(); afterLoad(); }
+    }""")
+    assert not result
+
+
+def test_macro_change_never_skips_a_missing_observation(page):
+    assert page.evaluate("""() => {
+      const series=[90,100,...Array(19).fill(101),102];
+      const a = macroChangeText({series},{kind:'pct'});
+      series[5]=null;
+      return [a,seriesChange(series,'pct'),macroChangeText({series},{kind:'pct'})];
+    }""") == ["20개 관측 전 대비 +2.0%", None, "변화 계산 보류 · 중간 관측값 누락"]
