@@ -1,9 +1,10 @@
 import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.validate_data_artifact import validate_data_artifact
+from scripts.validate_data_artifact import check_retained_history, validate_data_artifact
 
 REQUIRED = [
     "latest.json",
@@ -60,6 +61,24 @@ class DataArtifactValidationTests(unittest.TestCase):
         target.symlink_to(self.root / "history_oos.csv")
         with self.assertRaisesRegex(ValueError, "non-regular"):
             validate_data_artifact(self.root)
+
+    def test_archives_and_reduction_prefix_survive_full_replacement(self):
+        old = self.root.parent / "old"
+        shutil.copytree(self.root, old)
+        archive = self.root / "history_oos_old_20261015044347_1.csv"
+        reduction = self.root / "history_reduction_signals.csv"
+        reduction.write_text("{}\nnext row\n")
+        check_retained_history(old, self.root)
+        for path in (archive, reduction):
+            with self.subTest(name=path.name):
+                path.write_text("changed")
+                with self.assertRaises(ValueError):
+                    check_retained_history(old, self.root)
+                path.unlink()
+                with self.assertRaises(ValueError):
+                    check_retained_history(old, self.root)
+                shutil.copyfile(old / path.name, path)
+                check_retained_history(old, self.root)
 
     def test_executable_data_file_rejected(self):
         path = self.root / "source_health.json"

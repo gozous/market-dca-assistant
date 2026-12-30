@@ -1,4 +1,5 @@
-import csv, json, tempfile, unittest
+import csv, json, shutil, tempfile, unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from scripts.validate_publication import validate_snapshot
 
@@ -18,14 +19,15 @@ class PublicationValidationTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.data = Path(self.tmp.name) / "data"
         self.data.mkdir()
-        self.headers = ["date_utc","rules_version","sp500_date","sp500_close","nasdaq100_close","total_score","buy_pct","drawdown_pct","cape_percentile","fear_greed","credit_spread_percentile","hy_3y_percentile","ism","vix","dq_drawdown_pct","dq_cape_percentile","dq_fear_greed","dq_credit_spread_percentile","dq_hy_3y_percentile","dq_ism","dq_net_flow_index","dq_vix"]
-        self.row = dict(zip(self.headers, ["2026-12-15","v1","2026-12-14","100","200","50","25","2","50","50","50","50","50","20","live","live","live","live","live","live","excluded_from_scoring","live"]))
+        self.source = Path(__file__).resolve().parents[1] / "docs/data"
         self.valid()
+        with (self.data / "history_oos.csv").open(encoding="utf-8", newline="") as handle:
+            reader = csv.DictReader(handle)
+            self.headers, self.row = reader.fieldnames, next(reader)
     def tearDown(self): self.tmp.cleanup()
     def valid(self):
-        write_csv(self.data/"history_oos.csv", self.headers, [self.row.copy()])
-        write_csv(self.data/"history_oos_runs.csv", ["run_utc","date_utc","sp500_date","status"], [{"run_utc":"2026-12-15T22:00:00+00:00","date_utc":"2026-12-15","sp500_date":"2026-12-14","status":"recorded"}])
-        (self.data / "latest.json").write_bytes((Path(__file__).resolve().parents[1] / "docs/data/latest.json").read_bytes())
+        for name in ("history_oos.csv", "history_oos_runs.csv", "latest.json"):
+            shutil.copyfile(self.source / name, self.data / name)
     def test_valid_snapshot(self): validate_snapshot(self.data)
     def test_duplicate_market_date(self):
         write_csv(self.data/"history_oos.csv", self.headers, [self.row,self.row])
@@ -43,12 +45,68 @@ class PublicationValidationTests(unittest.TestCase):
         write_csv(self.data/"history_oos.csv",self.headers,[row])
         with self.assertRaisesRegex(ValueError,"nonnumeric total_score"): validate_snapshot(self.data)
     def test_reduction_signal_history_validation(self):
-        path = self.data / "history_reduction_signals.csv"
-        path.write_text(
-            "market_date,rules_version,R1_on,R1_cape_pct,R2_on,R2_close,R2_sma200,R2_drawdown_pct,R3_on,R3_credit_pct\n"
-            "2026-12-14,v1,1,80,0,100,90,10,1,75\n",
-            encoding="utf-8",
-        )
+        name = "history_reduction_signals.csv"
+        shutil.copyfile(self.source / name, self.data / name)
+        validate_snapshot(self.data)
+
+    def test_truncated_file_is_rejected_then_original_recovers(self):
+        for name in ("history_oos.csv", "history_oos_runs.csv", "history_reduction_signals.csv"):
+            with self.subTest(name=name):
+                path = self.data / name
+                lines = (self.source / name).read_text().splitlines(keepends=True)
+                # Remove the most recent successful attempt, even if failures follow it.
+                if name == "history_oos_runs.csv":
+                    payload = json.loads((self.data / "latest.json").read_bytes())
+                    lines = [line for line in lines if not line.startswith(payload["generated_at_utc"])]
+                else:
+                    lines.pop()
+                path.write_text("".join(lines))
+                with self.assertRaises(ValueError):
+                    validate_snapshot(self.data)
+                shutil.copyfile(self.source / name, path)
+                validate_snapshot(self.data)
+
+    def test_rewrite_and_unknown_status_are_rejected(self):
+        self.row["total_score"] = "0" if float(self.row["total_score"]) else "1"
+        path = self.data / "history_oos.csv"
+        with path.open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        write_csv(path, self.headers, [self.row, *rows[1:]])
+        with self.assertRaisesRegex(ValueError, "differs from recorded runs"):
+            validate_snapshot(self.data)
+        self.valid()
+        path = self.data / "history_oos_runs.csv"
+        with path.open(encoding="utf-8", newline="") as handle:
+            reader = csv.DictReader(handle)
+            fields, rows = reader.fieldnames, list(reader)
+        rows[-1]["status"] = "unknown"
+        write_csv(path, fields, rows)
+        with self.assertRaisesRegex(ValueError, "unrecognized run status"):
+            validate_snapshot(self.data)
+
+    def test_retry_then_failure_preserves_first_record(self):
+        path = self.data / "history_oos_runs.csv"
+        latest = self.data / "latest.json"
+        payload = json.loads(latest.read_bytes())
+        with path.open(encoding="utf-8", newline="") as handle:
+            reader = csv.DictReader(handle)
+            fields, rows = reader.fieldnames, list(reader)
+        retry = next(r.copy() for r in rows if r["run_utc"] == payload["generated_at_utc"])
+        retry["status"] = "kept_existing"
+        retry["nasdaq100_close"] = str(payload["price_snapshot"]["nasdaq100_close"] + 1)
+        for row in (retry, dict(retry, status="failed")):
+            stamp = datetime.fromisoformat(rows[-1]["run_utc"]) + timedelta(seconds=1)
+            row.update(run_utc=stamp.isoformat(), date_utc=stamp.date().isoformat())
+            rows.append(row)
+        write_csv(path, fields, rows)
+        with self.assertRaisesRegex(ValueError, "latest successful run mismatch"):
+            validate_snapshot(self.data)
+        payload["generated_at_utc"] = retry["run_utc"]
+        latest.write_text(json.dumps(payload))
+        with self.assertRaisesRegex(ValueError, "nasdaq100_close"):
+            validate_snapshot(self.data)
+        payload["price_snapshot"]["nasdaq100_close"] = float(retry["nasdaq100_close"])
+        latest.write_text(json.dumps(payload))
         validate_snapshot(self.data)
 
     def test_duplicate_reduction_signal_market_day_rejected(self):

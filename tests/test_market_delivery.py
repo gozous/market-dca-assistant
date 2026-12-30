@@ -146,6 +146,23 @@ class Delivery(unittest.TestCase):
             pages.verify_live(files, pages.TARGETS[0],
                               lambda u, n: b"old" if u.endswith("latest.json") else read(u, n))
 
+    def test_native_pages_can_lag_successful_staging(self):
+        stage, live = pages.TARGETS
+        self.assertEqual(pages.live_targets(stage, live, False), (stage,))
+        self.assertEqual(pages.live_targets(stage, "other/source", True), (stage,))
+        self.assertEqual(pages.live_targets(live, "other/source", True), (live,))
+        targets = pages.live_targets(stage, live, True)
+        self.assertEqual(targets, (stage, live))
+        files = {name: name.encode() for name in pages.FILES}
+        for stale in pages.FILES:
+            def read(url, size):
+                name = url.split("/", 4)[-1] or "index.html"
+                return b"old" if "/market-dca-assistant/" in url and name == stale else files[name]
+            with self.subTest(stale=stale):
+                pages.verify_live(files, stage, read)
+                with self.assertRaisesRegex(ValueError, "live mismatch"):
+                    pages.verify_live(files, live, read)
+
     def test_exact_remote_tree(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -324,6 +341,7 @@ class ScoreIntegrity(unittest.TestCase):
             return html[i:html.index(end, i)]
         js = "\n".join([
             part("function techScore", "function getCss"), part("const TH =", "function macroItemText"),
+            part("const SCORE_INPUT_KEYS", "function dqState"),
             part("const NYSE_HOLIDAYS", "function renderDataBanner"),
             part("function localCompute", "function applyResult"),
         ])
@@ -338,7 +356,21 @@ class ScoreIntegrity(unittest.TestCase):
             assert.equal(r.risk_warnings.includes('Extreme Greed 국면'),v >= 80);
         }
         assert.match(crosscheckLabel({...p,price_crosscheck:null}),/확인 불가/);
+        p.rules_version = 'v5-baa-credit-2026-10-31';
+        p.price_snapshot.macro = {vix:{value:p.inputs.vix,date:p.price_snapshot.sp500_date}};
         assert.equal(evidenceHold(p), '');
+        for (const change of [
+            q => q.result.total_score++,
+            q => q.result.buy_pct++,
+            q => q.result.risk_warnings.push('VIX 과열'),
+            q => q.result.sub_scores.technical.raw_value++,
+            q => q.price_snapshot.macro.vix.value++,
+            q => q.rules_version = 'unknown'
+        ]) {
+            const broken = JSON.parse(JSON.stringify(p));
+            change(broken);
+            assert.match(evidenceHold(broken), /보류/);
+        }
         for(const [y, ok] of [[100.2,true],[99.8,true],[100.200001,false],[99.799999,false]]) {
             const sample = JSON.parse(JSON.stringify(p));
             sample.price_snapshot.sp500_series[3] = y;

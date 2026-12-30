@@ -5,9 +5,9 @@ from datetime import date, datetime
 from pathlib import Path
 
 if __package__:
-    from .market_clock import require_evidence
+    from .market_clock import require_evidence, score_issue
 else:
-    from market_clock import require_evidence
+    from market_clock import require_evidence, score_issue
 
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FRED_API_KEY = re.compile(r"^[a-z0-9]{32}$", re.IGNORECASE)
@@ -37,7 +37,11 @@ def read_csv(path):
         reader = csv.DictReader(handle)
         if not reader.fieldnames:
             raise ValueError(f"{path.name}: missing CSV header")
-        return reader.fieldnames, list(reader)
+        rows = list(reader)
+        if len(set(reader.fieldnames)) != len(reader.fieldnames) or any(
+                None in row or None in row.values() for row in rows):
+            raise ValueError(f"{path.name}: duplicate columns or wrong row length")
+        return reader.fieldnames, rows
 
 def valid_date(value):
     if not isinstance(value, str) or not ISO_DATE.fullmatch(value):
@@ -90,6 +94,7 @@ def validate_official(path):
         raise ValueError(f"{path.name}: record dates are not ascending")
     if any(m > r for m, r in zip(market, recorded)):
         raise ValueError(f"{path.name}: market date is later than record date")
+    return rows
 
 def validate_runs(path):
     fields, rows = read_csv(path)
@@ -109,12 +114,15 @@ def validate_runs(path):
             raise ValueError(f"{path.name}:{line}: invalid run_utc") from None
         if stamp.tzinfo is None:
             raise ValueError(f"{path.name}:{line}: run_utc must include timezone")
+        if row["status"] not in {"recorded", "kept_existing", "failed", "incomplete"}:
+            raise ValueError(f"{path.name}:{line}: unrecognized run status")
         if row["run_utc"] in seen:
             raise ValueError(f"{path.name}: duplicate run_utc")
         if previous is not None and stamp < previous:
             raise ValueError(f"{path.name}: run history is not ascending")
         seen.add(row["run_utc"])
         previous = stamp
+    return rows
 
 
 def validate_reduction_signals(path):
@@ -154,6 +162,54 @@ def validate_reduction_signals(path):
         raise ValueError(f"{path.name}: duplicate market_date")
     if dates != sorted(dates):
         raise ValueError(f"{path.name}: market dates are not ascending")
+    return rows
+
+
+def validate_links(latest, official, runs, reduction):
+    """Link the first successful daily row and the most recent successful attempt separately."""
+    recorded = [r for r in runs if r["status"] == "recorded"]
+    if len(recorded) != len(official) or any(
+            run.get(k) != value for run, row in zip(recorded, official) for k, value in row.items()):
+        raise ValueError("official history differs from recorded runs")
+    # A retry can legitimately have revised data. A later failed attempt must
+    # not invalidate the last successful snapshot or overwrite the original.
+    run = next(r for r in reversed(runs) if r["status"] in {"recorded", "kept_existing"})
+    prices, result = latest["price_snapshot"], latest["result"]
+    if official[-1]["sp500_date"] != prices["sp500_date"]:
+        raise ValueError("official history ends on a different session")
+    expected = {
+        "run_utc": latest["generated_at_utc"], "date_utc": latest["generated_at_utc"][:10],
+        "rules_version": latest["rules_version"], "sp500_date": prices["sp500_date"],
+        "risk_warnings": ";".join(result["risk_warnings"]),
+        **{"dq_" + k: v for k, v in latest["data_quality"].items()},
+    }
+    for key, value in expected.items():
+        if run.get(key) != value:
+            raise ValueError(f"latest successful run mismatch: {key}")
+    numbers = {**latest["inputs"], "sp500_close": prices["sp500_close"],
+               "nasdaq100_close": prices["nasdaq100_close"], "total_score": result["total_score"],
+               "buy_pct": result["buy_pct"]}
+    for key, value in numbers.items():
+        field = run.get(key)
+        matches = field == "" if value is None else bool(field) and float(field) == value
+        if not matches:
+            raise ValueError(f"latest successful run mismatch: {key}")
+
+    # The minimal Pages tree deliberately excludes this internal file.
+    if reduction is not None:
+        mapping = {"market_date": "sp500_date", "rules_version": "rules_version",
+                   "R1_cape_pct": "cape_percentile", "R2_close": "sp500_close",
+                   "R2_drawdown_pct": "drawdown_pct", "R3_credit_pct": "credit_spread_percentile"}
+        if len(reduction) != len(official) or any(
+                signal[k] != row[v] for signal, row in zip(reduction, official)
+                for k, v in mapping.items()):
+            raise ValueError("reduction history differs from official history")
+        if run["status"] == "recorded":
+            signals = latest["reduction_signals"]
+            if (any(reduction[-1][k + "_on"] != str(int(signals[k]["on"])) for k in ("R1", "R2", "R3"))
+                    or float(reduction[-1]["R2_sma200"]) != signals["R2"]["sma200"]):
+                raise ValueError("reduction history differs from recorded signals")
+
 
 def check_json_secrets(value, path="$"):
     if isinstance(value, dict):
@@ -183,16 +239,20 @@ def validate_secrets(root):
 
 def validate_snapshot(data_dir):
     root = Path(data_dir)
-    validate_official(root / "history_oos.csv")
-    validate_runs(root / "history_oos_runs.csv")
-    validate_reduction_signals(root / "history_reduction_signals.csv")
+    official = validate_official(root / "history_oos.csv")
+    runs = validate_runs(root / "history_oos_runs.csv")
+    reduction = validate_reduction_signals(root / "history_reduction_signals.csv")
     for path in sorted(root.glob("*.json")):
         payload = json.loads(path.read_text(encoding="utf-8"))
         if path.name == "latest.json" and (not payload.get("generated_at_utc") or not payload.get("price_snapshot")):
             raise ValueError("latest.json missing generated_at_utc or price_snapshot")
     # Scan the entire publication root, including index.html, not only data assets.
     validate_secrets(root.parent)
-    require_evidence(json.loads((root / "latest.json").read_bytes()))
+    latest = json.loads((root / "latest.json").read_bytes())
+    require_evidence(latest)
+    if latest.get("score_status") != "complete" or latest.get("missing_items") != [] or score_issue(latest):
+        raise ValueError("incomplete or inconsistent latest score")
+    validate_links(latest, official, runs, reduction)
 
 def main():
     parser = argparse.ArgumentParser()

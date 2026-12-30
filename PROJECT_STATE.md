@@ -1,12 +1,11 @@
 # PROJECT_STATE — Market DCA Assistant
 
-**Updated:** 2026-12-28
+**Updated:** 2026-12-30
 **Project repository:** https://github.com/gozous/market-dca-assistant  
-**Verified source baseline:** `e9b48aae707216de1193c88abb0e40c9f38aa328`
-**Release branch:** `fix/market-plan-20261228`
+**Verified source baseline:** `de877327e7fbe332c17067744d82c2bae9f8433b`
+**Release branch:** `fix/market-assessment-20261230`
 **Governance:** operating system 1.8.0 · project instructions 1.1.0  
-**Stage:** PR #7 merged. Screen v2026-12-28.1 prepared for in-place publication. See release PR checks for deployment evidence. Repository cutover pending.
-
+**Stage:** v2026-12-30.1 release candidate. See [review](REVIEW_20261230.md) and the release PR for checks and live status. Repository cutover remains separate.
 ## Goal
 
 Protect the full source repository and development history while retaining a publicly accessible, minimal GitHub Pages deployment at:
@@ -360,3 +359,11 @@ Codex's review of `fb47e1d...` confirmed three remaining findings: the original 
 - Use the same grades across index and market views. Preserve thresholds and v5 scores. No changes to workflows, historical records, repository visibility, external data sources or credentials.
 - Independent QA passed the updated browser suite (443 cases) and tested 6,804 scenario results. Core tests passed (245 cases). Checked four tabs at widths 320, 360, 390, 430 and 1280. Snapshot and publication gates passed locally. Verify both existing Pages deployments through the release checks.
 - Roll back by reverting this release PR while retaining daily data. No repository migration or change to scheduled jobs.
+
+## 2026-12-30 — Screen v2026-12-30.1
+
+- DCA-30-1 through 6 DONE. Governance 1.8.0 and project instructions 1.1.0 matched. [Scope, defects, comparison, recovery](REVIEW_20261230.md) · [finance](FINANCE_REVIEW.md) · [operations](OPERATIONS_REVIEW.md).
+- Baseline de877327. 688 tests and 102 subtests before. 695 tests and 114 subtests after, including browser tests. Score and warning comparison across 13,864 inputs per screen. Same v5 logic, holdings remain unknown, no edits to data, permissions, destinations or schedules.
+- DCA-30-7 REVIEW. Independent release QA PASS after corrections including threshold display, malformed Nasdaq data and failed retry reporting. Await release CI and check the review against the exact PR head before merge.
+- DCA-30-8 depends on 7. In-place update only on the two existing Pages addresses. Verify live files, status and tab interaction. If blocked, resume from the existing PR and inspect the failing check. Rollback by reverting only the release delta. Preserve subsequent data commits.
+- Use the release PR and Actions results as the deployment log. No new scheduled observation is counted here. Remaining evidence gaps include human comprehension, unseen multi-regime investment results, full dependency review and future scheduled operation.
