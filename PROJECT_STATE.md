@@ -1,11 +1,20 @@
 # PROJECT_STATE — Market DCA Assistant
 
-**Updated:** 2026-12-30
-**Project repository:** https://github.com/gozous/market-dca-assistant  
-**Verified source baseline:** `de877327e7fbe332c17067744d82c2bae9f8433b`
-**Release branch:** `fix/market-assessment-20261230`
-**Governance:** operating system 1.8.0 · project instructions 1.1.0  
-**Stage:** v2026-12-30.1 release candidate. See [review](REVIEW_20261230.md) and the release PR for checks and live status. Repository cutover remains separate.
+**Updated:** 2026-12-31
+**Project repository:** https://github.com/gozous/market-dca-assistant
+**Verified source baseline:** `f710eb93a978c333e7decc404562f4d4c17701f4`
+**Release branch:** `fix/market-reading-20261231`
+**Governance:** operating system 1.8.0 · project instructions 1.1.0
+**Stage:** v2026-12-31.1. Release status and post-merge evidence in the corresponding pull request. Repository cutover remains separate.
+
+## Market reading and score experiment · 2026-12-31
+
+- Approved scope is the reader experience and publication on the existing site. No change to score rules, thresholds, A/B/C precedence, credentials, data history, or scheduling.
+- The default panel mixed instructions to maintain a plan with a percentage from an unvalidated model. Keep plan review, next conditions and five plain-language observations on the default panel. Move the model, ratios, sliders, and reduction tests to the verification panel. Display the limits of the model before disclosing the experimental results.
+- Added explanations, source and formula disclosures, a frequency summary, and the fixed 34-deposit illustration from the existing audit. Corrected a double-rounding error in the finance note and comparison (4.304983% rounds to 4.30%). Validate the displayed figures against the offline audit. This does not establish predictive performance.
+- Independent review checked 140 threshold combinations, simulation isolation, stale data and four screen widths. Restored the individual historical diagnostics and fixed cross-tab wording. Local Chromium UI suite passed 450 cases. Standalone local DOM dump timed out, then all ten delivery scenarios passed using Playwright. Check the original CLI runner in CI.
+- Before merge require the publication checks. After merge check Pages status, live version, seven delivered files, and browser behavior. If needed, revert only this release via a reviewed revert, preserving subsequent daily data. See the PR for final evidence.
+
 ## Goal
 
 Protect the full source repository and development history while retaining a publicly accessible, minimal GitHub Pages deployment at:

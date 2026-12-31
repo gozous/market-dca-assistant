@@ -264,8 +264,49 @@ def test_only_market_states_are_lettered_and_rebalancing_is_separate(page):
 
 
 def test_score_panel_states_which_advice_wins(page):
-    txt = page.evaluate("() => document.getElementById('score-details').innerText")
-    assert "기본 계획은 위 ‘지금 할 일’" in txt and "실제 매수 지시가 아니에요" in txt
+    assert page.locator("#pane-score #score-details, #pane-score #buy-pct").count() == 0
+    assert "평소 금액의" not in page.locator("#sum-body").inner_text()
+    assert page.locator("#sum-body .brief dd").count() == 5
+    page.locator("#pane-score .research-link").click()
+    try:
+        assert page.locator("#pane-oos").is_visible()
+        assert "기본 계획 확인" in page.locator("#pane-oos .research-link").inner_text()
+        assert not page.locator("#score-details").is_visible()
+        page.locator("#open-lab").click()
+        assert page.locator("#score-details").is_visible()
+        assert "실제 매수 지시가 아니에요" in page.locator("#score-details").inner_text()
+        assert page.locator("#lab .formula").count() == 5
+        assert "공포·탐욕을 빼고" in page.locator("#percentile-txt").inner_text()
+        assert page.locator("#buyval-body details").count() == 2
+    finally:
+        page.evaluate("document.querySelector('#lab').open = false")
+        page.locator("#pane-oos .research-link").click()
+
+
+def test_fixed_window_results_match_offline_audit(page):
+    from scripts.audit_evidence import replay, sample
+    trades = sample()
+    assert len(trades) == 34
+    rows = page.locator("#audit-sample tbody tr")
+    for i, mode in enumerate(("DCA", "v5", "matched")):
+        result = replay(trades, mode, 0.001)
+        assert rows.nth(i).locator("td").all_text_contents() == [
+            f"${result[-1]:,.2f}", f"{abs(result[1]):.2f}%"]
+
+
+@pytest.mark.parametrize("width",[320,360,768,1280])
+def test_mobile_research_and_summary(page, width):
+    viewport = page.viewport_size
+    try:
+        page.set_viewport_size({"width":width, "height":840})
+        for tab in ("score","oos"):
+            page.evaluate("tab=>showTab(tab)",tab)
+            if tab=="oos":
+                page.evaluate("document.querySelectorAll('#pane-oos details').forEach(d=>d.open=true)")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    finally:
+        page.evaluate("document.querySelectorAll('#pane-oos details').forEach(d=>d.open=false);showTab('score')")
+        page.set_viewport_size(viewport)
 
 
 # ===================== 금리·달러·환율·신용: 값 격자 일관성 =====================
@@ -398,7 +439,15 @@ def test_every_judged_row_has_what_meaning_and_plan(page):
 
 
 def test_rendered_rows_show_the_three_labels(page):
-    html = page.evaluate("() => { renderMarket(); return document.getElementById('mkt-body').innerText; }")
+    page.evaluate("renderMarket()")
+    controls = page.locator("#mkt-body .read-more")
+    assert controls.count() >= 8
+    toggle = page.locator("#toggle-explanations")
+    toggle.click()
+    assert page.locator("#mkt-body .read-more[open]").count() == controls.count()
+    html = page.locator("#mkt-body").inner_text()
+    toggle.click()
+    assert page.locator("#mkt-body .read-more[open]").count() == 0
     assert html.count("무엇을 재나") >= 8 and html.count("지금 값") >= 8 and html.count("계획 ·") >= 8
 
 
