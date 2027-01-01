@@ -9,8 +9,10 @@ from pathlib import Path
 
 if __package__:
     from .market_clock import require_evidence
+    from .market_review import safe_observation, validate_review
 else:
     from market_clock import require_evidence
+    from market_review import safe_observation, validate_review
 
 EXACT_FILES = {
     "latest.json",
@@ -132,6 +134,24 @@ def check_run_append(previous, incoming, outcome=None):
         raise ValueError("Unexpected change to official history")
     latest = json.loads((incoming / "latest.json").read_bytes())
     require_evidence(latest)
+    validate_review(latest)
+    # Old ledger-only inputs predate the optional supplement. Never accept
+    # a new supplement without its baseline or silently drop an existing one.
+    prior_path = previous / "latest.json"
+    prior = json.loads(prior_path.read_bytes()) if prior_path.exists() else {}
+    if "market_review" in latest and not prior:
+        raise ValueError("missing previous snapshot for market review")
+    old_review = prior.get("market_review")
+    if old_review and prior["rules_version"] == latest["rules_version"]:
+        observations = latest.get("market_review", {}).get("observations", {})
+        expected = dict(old_review["observations"])
+        if status == "recorded":
+            key = latest["price_snapshot"]["sp500_date"]
+            if key not in observations:
+                raise ValueError("missing market observation")
+            expected[key] = safe_observation(latest)
+        if observations != expected:
+            raise ValueError("review history changed")
     market_date = latest["price_snapshot"]["sp500_date"]
     if (row[header.index("sp500_date")] != market_date
             or after[-1][before[0].index("sp500_date")] != market_date

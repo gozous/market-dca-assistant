@@ -1,11 +1,20 @@
 # PROJECT_STATE — Market DCA Assistant
 
-**Updated:** 2027-01-01
+**Updated:** 2027-01-02
 **Project repository:** https://github.com/gozous/market-dca-assistant
-**Verified source baseline:** `9061a84c14569089904c982a4c01193aa8afc5ae`
-**Release branch:** `feature/investor-check-20270101`
+**Verified source baseline:** `800c043841b5027459e8b3ab9a19196ab040f6f4`
+**Release branch:** `feature/market-evidence-20270101`
 **Governance:** operating system 1.8.0 · project instructions 1.1.0
-**Stage:** v2027-01-01.1. Check the release PR for the final validation, merge and live status.
+**Stage:** v2027-01-02.1. The release PR tracks publication checks and live status.
+
+## Market evidence and delivery · 2027-01-02
+
+- DEC-20270102-01. User requested implementation and deployment of the four outstanding items on the current Pages site. Preserve score, thresholds, existing schedules and official CSV history. No new accounts, credentials, providers or paid services.
+- Start with data available in the existing Shiller workbook. Project quarter-end nominal four-quarter earnings using the trailing five-year compound growth rate through the month one year after the close month. Recompute with the prior quarter at the same endpoint. This is an illustrative trend, not a consensus feed. A redistribution-authorized consensus history remains unavailable. Withhold for inputs more than six months old. Show historical errors against a flat estimate using revised data. The December 2026 workbook matches the stored CAPE. Reference https://shillerdata.com/
+- Surface hypotheses and counterevidence with dates and limitations. Replay current seven indicator levels on first recorded snapshots of the v5 ledger. For each market day align the archived latest.json by generated_at_utc and rules version with the recorded run. Take SMA from history_reduction_signals.csv. Retain only the numeric inputs missing from that ledger (see scripts/market_review.py). Preserve first values on retries. No historical score recalculation writes.
+- Exclude 10 dates with later dollar observations and six incomplete forward windows. Cut off signals at noon New York on the next session. Compare the next close through five further closes. Initial samples A 0, B 24, C 3 are descriptive and overlapping. Include an ex-post equal-spend benchmark alongside full and half contributions. Neither exercise establishes investment superiority.
+- Recent scheduled jobs started several hours late and ran for about two minutes. Add one opportunistic 03:17 KST trigger. It defers before 16:15 New York and on non-trading dates. Keep the regular 06:30 and 08:17 runs and verify-only handling for existing results. No waiting runner. Monitor new first-run and Pages timestamps after release, no delivery guarantee. Exclude FX/DXY dates later than the US session.
+- Independent review checked the underlying projections, comparisons, opportunity timing, responsive rendering, immutable first observations and input failure cases. Addressed two legacy ledger-only fixture failures while retaining baseline checks for new supplements. CI covers market_review changes. Publish only after validation and compare seven public assets to the reviewed files. Roll back code through a reviewed revert preserving daily history and newer market snapshots.
 
 ## Investor review · 2027-01-01
 

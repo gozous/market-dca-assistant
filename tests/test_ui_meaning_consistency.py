@@ -747,3 +747,33 @@ def test_current_first_record_and_replay_against_python(page):
         result = replay(orders, "DCA" if i == 0 else "v5", .001)
         assert rows.nth(i).locator("td").all_text_contents() == [
             f"${result[-1]:,.2f}", f"{abs(result[1]):.2f}%", f"{result[2]:.1f}%"]
+
+
+def test_investor_replay_boundaries(page):
+    assert page.evaluate("""()=>{
+      const row={drawdown_pct:'0',sp500_close:'100',hy_3y_percentile:'30',credit_spread_percentile:'25',cape_percentile:'30'};
+      const read=(dd,sma,nd)=>replayMarket({...row,drawdown_pct:String(dd)},[sma,nd,17,4,0,0,3]);
+      return [read(0,99,1),read(0,99,10),read(10,100,2),read(10,101,2),read(9.999,101,3),replayMarket(row,null)];
+    }""") == ["A","B","B","C","A",None]
+
+
+def test_forecasts_and_hold(page):
+    assert page.evaluate("""()=>{
+      const backup=todayData;
+      try {
+        const input=JSON.parse(JSON.stringify(todayData));
+        input.market_review.outlook={quarter:'2020-03',target:'2020-12',eps:1,prior:1};
+        if(reviewedOutlook(input))return false;
+        todayData=null;renderSummary();
+        return !document.getElementById('drivers')&&document.getElementById('auto-eps').textContent.includes('보류');
+      }finally{todayData=backup;renderSummary();}
+    }""")
+
+
+def test_equal_spend_control(page):
+    value = page.evaluate("""()=>{
+       const score=ongoingResult([{price:100,budget:10},{price:101,budget:300},{price:105,budget:10}]);
+       const control=ongoingResult([100,101,105].map(price=>({price,budget:score.spent/3})));
+       return [score.spent,control.spent];
+    }""")
+    assert value==[210,210]
