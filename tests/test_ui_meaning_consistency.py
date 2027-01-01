@@ -669,3 +669,81 @@ def test_macro_change_never_skips_a_missing_observation(page):
       series[5]=null;
       return [a,seriesChange(series,'pct'),macroChangeText({series},{kind:'pct'})];
     }""") == ["20개 관측 전 대비 +2.0%", None, "변화 계산 보류 · 중간 관측값 누락"]
+
+
+def test_manual_checks_have_no_market_side_effects(page):
+    before = page.locator("#sum-body").text_content()
+    values = page.evaluate("""() => {
+      const el=id=>document.getElementById(id);
+      const input=(id,v)=>{el(id).value=v;el(id).dispatchEvent(new Event('input',{bubbles:true}));};
+      el('pe-example').click();
+      const demo=el('pe-result').textContent;
+      input('e1',0);
+      const invalid=el('pe-result').textContent;
+      input('adv',3);input('dec',1);
+      const valid=el('breadth-result').textContent;
+      input('dec',0.2);
+      const fractional=el('breadth-result').textContent;
+      input('adv',''); input('dec',''); el('pe-reset').click();
+      return [demo, invalid, valid, fractional];
+    }""")
+    assert "22.67배" in values[0] and "+13.33%" in values[0]
+    assert "양수" in values[1] and "22.67" not in values[1]
+    assert "75.0%" in values[2] and "정수" in values[3]
+    assert before == page.locator("#sum-body").text_content()
+
+
+def test_rolling_audit_cash_limit_and_missing_days(page):
+    data = page.evaluate("""async () => {
+      const [d,r]=await Promise.all(['history_oos','history_oos_runs'].map(
+        async f=>csvToObjects(await (await fetch('./data/'+f+'.csv')).text()).items));
+      const first=d.slice(0,3), firstRuns=r.filter(x=>first.some(y=>x.sp500_date===y.sp500_date));
+      const subset=[first[0],first[2]], skip=firstRuns.filter(x=>x.sp500_date!==first[1].sp500_date);
+      const orders=[{price:100,budget:0},{price:100,budget:300},{price:80,budget:0}];
+      return [!!firstRecords(first,firstRuns),firstRecords(subset,skip),firstRecords(first,skip),
+        reliableRecord({...first[0],buy_pct:'299'}),reliableRecord({...first[0],ism:''}),
+        ongoingResult(orders)];
+    }""")
+    assert data[:5] == [True, None, None, False, False]
+    assert data[5]['wealth'] == pytest.approx(100+160/1.001)
+    assert 20 < data[5]['loss'] < 20.1
+
+
+def test_recheck_preserves_inputs_and_stays_on_hold(page):
+    output = page.evaluate("""async () => {
+      const original=todayData, get=window.fetch;
+      let n=0;
+      try {
+        window.fetch=async()=>{n++;return {ok:true,json:async()=>original};};
+        todayData=null; lastProbe=Date.now()-301000;
+        await watchDelivery(); await watchDelivery();
+        return [document.getElementById('wait-text').textContent,n,todayData];
+      } finally { window.fetch=get; todayData=original; await watchDelivery(); }
+    }""")
+    assert "도착" in output[0] and output[1:] == [1, None]
+
+
+def test_current_first_record_and_replay_against_python(page):
+    import csv
+    from datetime import datetime, time
+    from zoneinfo import ZoneInfo
+    from scripts.audit_evidence import replay
+
+    with (DOCS / "data/history_oos_runs.csv").open(encoding="utf-8") as f:
+        records = [r for r in csv.DictReader(f) if r["status"] == "recorded"]
+    if not records or records[-1]["sp500_date"] != BASE["price_snapshot"]["sp500_date"]:
+        pytest.skip("snapshot without matching history")
+    trades = []
+    for previous, current in zip(records, records[1:]):
+        day = current["sp500_date"]
+        cutoff = datetime.combine(datetime.fromisoformat(day), time(12), ZoneInfo("America/New_York"))
+        budget = float(previous["buy_pct"]) if datetime.fromisoformat(previous["run_utc"]) <= cutoff else 0
+        if budget > 100:
+            # Independent replay expects fully funded orders.
+            budget = min(budget, 100 + sum(100-t[2] for t in trades))
+        trades.append((day, float(current["sp500_close"]), budget))
+    rows = page.locator("#ongoing tbody tr")
+    for i, orders in enumerate([trades, [(d, p, 50) for d, p, _ in trades], trades]):
+        result = replay(orders, "DCA" if i == 0 else "v5", .001)
+        assert rows.nth(i).locator("td").all_text_contents() == [
+            f"${result[-1]:,.2f}", f"{abs(result[1]):.2f}%", f"{result[2]:.1f}%"]

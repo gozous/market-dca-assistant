@@ -1,11 +1,20 @@
 # PROJECT_STATE — Market DCA Assistant
 
-**Updated:** 2026-12-31
+**Updated:** 2027-01-01
 **Project repository:** https://github.com/gozous/market-dca-assistant
-**Verified source baseline:** `f710eb93a978c333e7decc404562f4d4c17701f4`
-**Release branch:** `fix/market-reading-20261231`
+**Verified source baseline:** `9061a84c14569089904c982a4c01193aa8afc5ae`
+**Release branch:** `feature/investor-check-20270101`
 **Governance:** operating system 1.8.0 · project instructions 1.1.0
-**Stage:** v2026-12-31.1. Release status and post-merge evidence in the corresponding pull request. Repository cutover remains separate.
+**Stage:** v2027-01-01.1. Check the release PR for the final validation, merge and live status.
+
+## Investor review · 2027-01-01
+
+- DEC-20270101-01. The user requested implementation and publication of the investment review on the existing Pages site. Scope is a reversible dashboard update. No new provider credentials, trading instructions, modified thresholds, storage of personal inputs, schedule edits or repository migration.
+- A single US market classification hid differences between holdings. Show the Nasdaq decline separately, explain which index controls C, distinguish the gap in percentage points from the further price decline, and connect HY and real rate levels with recent changes. Compare each market state with a distinct account check. The stock stress test separates both stock sleeves and currency effects. Scenario assumptions never drive classification.
+- Earnings and breadth are absent from the feed. Added optional client-side inputs for positive forward EPS and prices at two dates and for advances/declines. The example is synthetic. Dates roll for forward earnings. External calendars are links only. Automated feeds remain open pending reliable coverage and redistribution terms.
+- The static audit alone could obscure cash exposure. Preserve it alongside a growing comparison using recorded v5 signals, next close, noon NY cutoff, cash cap, $100 deposits, 10bp purchase cost, no yield, dividends, taxes or FX. Compare against buying $100 and $50 every time with full cash accounting. Show first recording times versus 09:00 KST on the next calendar day, including weekends. They do not measure publication. Visible tabs with unavailable guidance recheck the file after five minutes without replacing inputs. Scheduled execution delays remain possible.
+- Baseline 700 tests passed. Independent comparison on 43 recorded days confirmed 42 deposits, nine statistics, one missed cutoff, and no first records before 09:00. Replayed C against all 43 stored close, moving average and drawdown rows, four C dates, zero mismatches. Historical A/B components are incomplete. This verifies logic only. Evidence is insufficient to change any investment rule.
+- Release gate requires publication validation and independent QA. Compare all seven public files after merge and inspect the rendered dashboard. Roll back by reverting this release through a reviewed PR, preserving later market data. Keep the previous split-repository project separate.
 
 ## Market reading and score experiment · 2026-12-31
 
