@@ -328,6 +328,20 @@
     .hero-grid .panel{padding:12px}
     #audit-sample :is(td,th){font-size:13px}
   }
+
+  .checks,#ongoing,#delivery-track{line-height:1.7;word-break:keep-all;overflow-wrap:anywhere;font-size:14px}
+  #wait-update{margin:0 0 14px}
+  #wait-update button{display:block;margin-top:6px}
+  .checks a{color:#93d0ff;text-decoration:underline}
+  .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+  .pair input{display:block;box-sizing:border-box;width:100%;border:1px solid #839bb7;border-radius:6px;background:#0c1422;color:#fff;font:inherit;padding:8px}
+  #delivery-track{color:#bcd4f4;font-size:13px;margin:4px 0}
+  #ongoing{margin:14px 0;padding:12px 0;border-block:1px solid var(--border)}
+  #ongoing table{table-layout:fixed;width:100%;font-variant-numeric:tabular-nums;font-size:clamp(12px,3vw,15px)}
+  #ongoing :is(th,td){text-align:right;padding:6px 0;white-space:normal;line-height:1.45}
+  #ongoing th:first-child{text-align:left;width:20%}
+  #ongoing :is(th,td):nth-child(2){width:31%}
+  #stress-path .impact{padding:10px;border-left:3px solid #62bfed;background:#152039;line-height:1.75}
 </style>
 </head>
 <body>
@@ -345,9 +359,15 @@
   </header>
   <details class="version-details"><summary id="version-label">버전 확인 중…</summary>
     <div id="ver-line">수집 정보 확인 중…</div>
+    <p>한국시간 06:30·08:17은 예약 시각입니다. 미국 시장일 다음 달력일 09시를 기준으로 주말·휴일도 포함합니다. 첫 기록은 계산 시각이며 웹 게시 시각과 다를 수 있습니다.</p>
   </details>
 
+  <div id="delivery-track" role="status"></div>
   <div id="data-banner" role="status"></div>
+  <div id="wait-update" hidden>
+    <span class="lab-hint" id="wait-text" role="status"></span>
+    <button type="button" class="refresh-btn" onclick="resetToTodayData()">다시 불러오기 · 점수 실험 초기화</button>
+  </div>
 
   <div id="risk-banner" class="none">
     <div class="title">개별 지표 경고 · 시장 구간과 별도</div>
@@ -376,6 +396,41 @@
     </details>
   </div>
 
+  <div class="panel checks" id="fundamentals">
+    <div class="panel-label">주가가 내리면 더 저렴해질까요?</div>
+    <p>주가가 15% 내려도 예상 이익이 25% 줄면 이익 1원당 지불하는 가격은 오히려 13.3% 올라갑니다. 위의 CAPE는 과거 이익 기준입니다.</p>
+    <details class="plan-guide">
+      <summary>예상 이익과 주가를 함께 비교하기</summary>
+      <p>직접 입력 · 한 출처에서 같은 지수의 두 시점을 선택하세요. 각 시점의 종가와 향후 12개월 예상 주당순이익(EPS)을 같은 단위로 넣으세요. 예측 기간도 이동하므로 변화 전부가 전망 수정은 아닙니다.</p>
+      <div class="pair">
+        <label>이전 종가<input id="p0" type="number" step="any"></label>
+        <label>이전 예상 EPS<input id="e0" type="number" step="any"></label>
+        <label>최근 종가<input id="p1" type="number" step="any"></label>
+        <label>최근 예상 EPS<input id="e1" type="number" step="any"></label>
+      </div>
+      <button type="button" class="refresh-btn" id="pe-example">가상 예시 넣기</button>
+      <button type="button" class="refresh-btn" id="pe-reset">지우기</button>
+      <p id="pe-result" role="status"></p>
+      <p>예상 PER = 종가 ÷ 예상 EPS. 이익 전망이 하향되면 가격 하락에 따른 부담 완화가 작아질 수 있습니다. 이익이 적자면 이 방식으로 비교하지 않습니다.</p>
+      <a href="https://insight.factset.com/analysts-continue-to-increase-eps-estimates-for-sp-500-companies-for-q4" target="_blank" rel="noopener noreferrer">FactSet의 분기 이익 전망 수정 사례</a> · 분기 EPS는 위 계산에 사용하지 마세요.
+    </details>
+    <details class="plan-guide">
+      <summary>지수와 함께 오른 종목이 많은가요?</summary>
+      <p>같은 시장·같은 거래일의 종목 수를 직접 입력하세요. 보합을 제외하고 상승한 종목의 비율을 계산합니다.</p>
+      <div class="pair">
+        <label>상승 종목 수<input id="adv" type="number" min="0" step="1"></label>
+        <label>하락 종목 수<input id="dec" type="number" min="0" step="1"></label>
+      </div>
+      <p id="breadth-result" role="status"></p>
+      <p>지수가 올랐는데 하락 종목이 더 많다면 일부 대형주의 영향인지 확인하세요. 하루 수치만으로 추세를 판단하기는 어렵습니다.</p>
+    </details>
+    <p class="lab-hint">두 계산은 이 화면에서만 실행합니다. 입력값은 저장·전송하지 않으며 시장 판정에도 쓰지 않습니다.</p>
+    <details class="plan-guide">
+      <summary>발표 전후에 확인할 일정과 자료</summary>
+      <p><a href="https://www.bls.gov/schedule/news_release/">미국 고용·물가</a> · <a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm">연준 회의</a> · <a href="https://www.nasdaq.com/market-activity/earnings">기업 실적</a></p>
+      <p>출처의 날짜와 시간대를 확인하세요. 발표 뒤에는 금리와 회사채 가산금리, 기업의 향후 실적 전망이 함께 바뀌었는지 보세요. 이 화면은 일정을 자동 수집하지 않습니다.</p>
+    </details>
+  </div>
   <div class="panel" id="mkt-panel">
     <div class="panel-label">어떤 지표를 다시 확인할까요?</div>
     <div id="mkt-body" class="notice" style="font-size:13px; line-height:1.7; color:var(--text-dim);">불러오는 중…</div>
@@ -473,8 +528,9 @@
       <div class="lab-title"><h2>점수로 매수액을 바꿔도 될까요?</h2></div>
       <p><b>정기 매수보다 유리하다는 근거가 아직 부족합니다.</b> 같은 돈을 넣어도 현금으로 남겨 둔 금액이 다르면 수익과 손실이 달라집니다.</p>
       <button class="research-link" onclick="goPane('score')">← 시장 점검에서 기본 계획 확인</button>
+      <div id="ongoing" role="status"></div>
       <details class="plan-guide">
-        <summary>정기 매수와 비교 · 34회 납입</summary>
+        <summary>고정 사례 · 정기 매수와 비교 · 34회 납입</summary>
         <p>2026년 11월 9일~12월 28일, 매 거래일 100달러씩 총 3,400달러를 납입한 예시입니다. 남은 현금도 마지막 자산에 포함했습니다.</p>
         <table id="audit-sample"><thead><tr><th>매수 방식</th><th>최종 자산</th><th>최대 하락폭</th></tr></thead>
         <tbody><tr><th>매번 전액</th><td>$3,458.67</td><td>9.71%</td></tr>
@@ -607,7 +663,7 @@
   <div id="glossary"><div style="font-weight:600; font-size:14px;">용어집 — 뉴스에서 자주 보는 말</div><dl id="glossary-body"></dl></div>
 
   <footer>
-    <b>데이터 출처</b> — 주가·환율·달러지수·VIX는 Yahoo Finance(yfinance 라이브러리), 국채 금리·Baa 회사채 스프레드·하이일드 스프레드·필라델피아 연은 지수는 FRED(세인트루이스 연은), CAPE는 Robert Shiller 교수 데이터, 공포·탐욕 지수는 CNN입니다. 각 카드에도 출처와 링크가 있어요. 한국시간 화~토요일 06:30에 수집하고 08:17에 다시 확인해요. 예약 실행은 지연될 수 있어요. CNN과 Yahoo는 공식 API가 아니라 바뀌거나 막힐 수 있어요.<br>
+    <b>데이터 출처</b> — 주가·환율·달러지수·VIX는 Yahoo Finance(yfinance 라이브러리), 국채 금리·Baa 회사채 스프레드·하이일드 스프레드·필라델피아 연은 지수는 FRED(세인트루이스 연은), CAPE는 Robert Shiller 교수 데이터, 공포·탐욕 지수는 CNN입니다. 각 카드에도 출처와 링크가 있어요. 한국시간 화~토요일 06:30과 08:17에 수집을 예약합니다. 예약 실행은 지연될 수 있어요. CNN과 Yahoo는 공식 API가 아니라 바뀌거나 막힐 수 있어요.<br>
     가격·매크로 카드는 조회에 실패하면 ‘조회 실패’로 표시합니다. 점수 계산에 쓰는 지표(CAPE, 공포탐욕, Baa 신용 스프레드, 필라델피아 연은 지수)가 하나라도 조회에 실패하거나 마지막 관측일이 허용 지연(CAPE 3개월, 필라델피아 연은 2개월, 신용 스프레드 7일, 공포탐욕 2일, 주가 5일)을 넘어 오래되거나, S&P 500 종가가 Yahoo와 FRED에서 0.2% 넘게 어긋나면 중립값이나 추정값으로 메우지 않고, 실험 점수와 모형 비율을 ‘산출 불가’로 표시합니다. 이때는 화면 위 경고와 해당 카드에 실패 사유가 붙습니다. 값 옆 날짜는 해당 데이터의 마지막 관측일입니다.<br>
     검증·실험 탭의 슬라이더는 실험 결과만 바꿉니다. 매크로 스냅샷은 참고용이며 투자 조언이 아닙니다.
   </footer>
@@ -1454,9 +1510,32 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2026-12-31.1';
+const APP_VERSION = '2027-01-01.1';
 // Recheck an open dashboard without resetting sliders or silently changing the data.
+// Only check for a new file while a visible dashboard is waiting for data.
+let lastProbe=0, probing=false;
+async function watchDelivery(){
+  const box=document.getElementById('wait-update'), note=document.getElementById('wait-text');
+  const previous=todayData;
+  box.hidden=!guidanceHold(previous);
+  if(box.hidden){ note.textContent=''; lastProbe=0; return; }
+  if(!note.textContent)note.textContent='이 화면을 열어 두면 5분 간격으로 최신 자료가 있는지 확인합니다.';
+  if(!lastProbe){lastProbe=Date.now();return;}
+  if(probing||document.hidden||Date.now()-lastProbe<300000)return;
+  lastProbe=Date.now(); probing=true;
+  try{
+    const res=await fetch('./data/latest.json',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+    if(!res.ok)throw Error();
+    const candidate=await res.json();
+    if(previous!==todayData)return;
+    note.textContent=!payloadProblem(candidate)&&!guidanceHold(candidate)?
+      '최신 자료가 도착했습니다. 아래 버튼으로 반영하세요.':'아직 확인된 최신 자료가 없습니다. 5분 뒤 다시 확인합니다.';
+  }catch(e){
+    if(previous===todayData)note.textContent='새 자료 조회 실패 · 5분 뒤 다시 확인합니다.';
+  }finally{probing=false;}
+}
 function refreshDelivery(){
+  watchDelivery();
   if (!todayData) return;
   setUpdatedBadge(todayData);
   renderDataBanner(todayData);
@@ -1856,10 +1935,96 @@ function oosLineChart(pts){
     <div class="spark-cap">${esc(pts[0].d)} ~ ${esc(pts[pts.length-1].d)} · 초록=종합 점수(0~100) · 회색=S&amp;P500(구간 안에서 정규화, 가격 눈금 아님)</div>`;
 }
 
+// Audit the recorded signals, not today's recomputation. KST 09:00 is UTC midnight.
+function firstRecords(days,runs){
+  if(!days.length||!Array.isArray(runs))return null;
+  const first=runs.filter(x=>x.status==='recorded');
+  if(first.length!==days.length)return null;
+  const index=new Map(first.map(x=>[x.sp500_date,x]));
+  const checked=[];
+  for(const d of days){
+    const date=d.sp500_date, row=index.get(date);
+    const start=Date.parse(date+'T00:00:00Z'), stamp=Date.parse(row?.run_utc);
+    if(!row||!Number.isFinite(start)||!Number.isFinite(stamp)||!/(Z|[+-]\d\d:\d\d)$/.test(row.run_utc)||
+       new Date(start).toISOString().slice(0,10)!==date||latestSession(new Date(start+23*3600000))?.day!==date||
+       !(latestSession(new Date(stamp))?.day>=date)||stamp>Date.now()+60000||
+       Object.keys(d).some(k=>row[k]!==d[k]))return null;
+    const previous=checked.at(-1);
+    if(previous && latestSession(new Date(start+12*3600000))?.day!==previous.date)return null;
+    checked.push({date,start,stamp,price:Number(d.sp500_close),budget:Number(d.buy_pct)});
+  }
+  return checked;
+}
+function ongoingResult(orders){
+  let cash=0,shares=0,nav=1,peak=1,loss=0,wealth=0,weight=0;
+  for(const {price,budget} of orders){
+    const before=cash+shares*price;
+    if(wealth)nav*=before/wealth;
+    const spent=Math.min(cash+100,budget);
+    shares+=spent/(1.001*price);
+    cash+=100-spent;
+    wealth=cash+shares*price;
+    weight+=shares*price/wealth;
+    nav*=wealth/(before+100);
+    peak=Math.max(nav,peak);
+    loss=Math.max(loss,100*(1-nav/peak));
+  }
+  return {wealth,loss,weight:100*weight/orders.length};
+}
+function reliableRecord(row){
+  if(row.rules_version!=='v5-baa-credit-2026-10-31'||!row.total_score?.trim())return false;
+  const inputs={};
+  for(const key of SCORE_INPUT_KEYS){
+    const v=Number(row[key]);
+    if(row['dq_'+key]!=='live'||!row[key]?.trim()||!Number.isFinite(v)||v>100||v<(key==='ism'?-100:0))return false;
+    inputs[key]=v;
+  }
+  const score=localCompute(inputs);
+  return score.buy_pct===Number(row.buy_pct)&&Math.abs(score.total_score-Number(row.total_score))<=0.050000000001;
+}
+function updateAudit(days,runs,ratios,versions){
+  const time=document.getElementById('delivery-track'), box=document.getElementById('ongoing');
+  const rec=firstRecords(days,runs);
+  if(!rec||rec.at(-1).date!==todayData?.price_snapshot?.sp500_date)return;
+  const last=rec.at(-1);
+  const early=rec.filter(x=>x.stamp<x.start+86400000).length;
+  time.textContent=last.date+' 미국장 첫 기록 '+fmtKst(last.stamp)+' · '+(last.stamp<last.start+86400000?'다음 날 09시 전':'다음 날 09시 이후')+
+    ' · 주말·휴일 포함 '+rec.length+'일 중 09시 전 '+early+'일';
+  if(!scoreMatches(todayData)||rec.length<2||versions.size!==1||days[0].rules_version!==todayData.rules_version||
+     ratios.some(v=>v===null||v<0||v>300)||rec.some(x=>!Number.isFinite(x.price)||x.price<=0||x.price>1e9)||
+     !days.every(reliableRecord))return;
+  let late=0;
+  const orders=rec.slice(1).map(({price,start},i)=>{
+    const signal=rec[i];
+    // Conservative fixed cutoff 12:00 New York, including 13:00 early closes.
+    const h=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}).format(start+16*3600000));
+    const cutoff=start+(16+12-h)*3600000;
+    const ok=signal.stamp<=cutoff;
+    if(!ok)late++;
+    return {price,budget:ok?signal.budget:0};
+  });
+  const fixed=budget=>ongoingResult(orders.map(x=>({...x,budget})));
+  const score=ongoingResult(orders), full=fixed(100), half=fixed(50);
+  const diff=(a,b)=>_sg(a-b,2);
+  const lines=[['전액 매수',full],['매번 절반',half],['점수 적용',score]];
+  box.innerHTML='<b>누적 모의 비교 · '+orders.length+'회 납입</b><br>'+rec[1].date+' ~ '+last.date+
+    '<table><thead><tr><th>방법</th><th>최종 자산</th><th>최대 낙폭</th><th>평균 주식 비중</th></tr></thead><tbody>'+
+    lines.map(([name,x])=>'<tr><th>'+name+'</th><td>$'+nf(x.wealth)+'</td><td>'+nf(x.loss)+'%</td><td>'+nf(x.weight,1)+'%</td></tr>').join('')+
+    '</tbody></table><p>점수 방식의 최종 자산 차이 · 전액 대비 '+diff(score.wealth,full.wealth)+'달러, 절반 대비 '+diff(score.wealth,half.wealth)+'달러. 차이는 반올림 전 금액으로 계산합니다.</p>'+
+    '<p>주식 비중이 낮으면 하락폭도 작아질 수 있습니다. 절반 매수는 현금을 남기는 단순 비교안이며 위험 수준이 완전히 같지는 않습니다.</p>'+
+    '<details class="plan-guide"><summary>비교 방법과 한계</summary><p>첫 신호 다음 거래일부터 매 거래일 100달러씩 총 '+nf(orders.length*100,0)+'달러 납입. 전일 점수가 매수일 뉴욕 정오까지 기록되지 않은 '+late+'회는 해당 회차를 현금으로 남겼습니다. 실제 웹 공개 시각은 모릅니다.</p>'+
+    '<p>S&P 500 종가에 매수하고 매수 비용 0.1%를 포함합니다. 100% 초과분은 남은 현금 내에서만 사용합니다. 미투자 현금을 자산에 포함하며 이자·배당·세금·환율은 제외합니다. 최대 낙폭은 납입 영향을 뺀 누적 수익 경로의 고점 대비 하락률입니다. 아래 고정 사례와 기간·신호 마감 시각이 다릅니다.</p></details>';
+}
+
+let auditRun=0;
 async function loadOos(){
+  const token=++auditRun;
+  document.getElementById('delivery-track').textContent='첫 기록 시각 확인 불가 · 시장일과 수집 정보를 확인하세요.';
+  document.getElementById('ongoing').textContent='누적 비교 보류 · 같은 규칙의 연속된 기록과 최초 실행 이력이 필요합니다.';
   document.getElementById('mix-summary').textContent = '';
   const box = document.getElementById('oos-body');
   const [oos, runs] = await Promise.all([fetchCsv('./data/history_oos.csv'), fetchCsv('./data/history_oos_runs.csv')]);
+  if (token!==auditRun) return;
   if (oos.broken) { box.innerHTML = `<div class="oos-msg oos-fail">기록 파일 형식 오류: ${esc(oos.broken)}</div>`; return; }
   if (oos.missing) { box.innerHTML = '<div class="oos-msg">아직 기록 파일이 없어요. 자동 실행(평일 21:30 UTC)이 성공하면 첫 기록이 생기고 이 탭에 표시돼요.</div>'; return; }
   const need = ['sp500_date', 'total_score'];
@@ -1881,6 +2046,7 @@ async function loadOos(){
   const mix = document.getElementById('mix-summary');
   const versions = new Set(days.map(r => r.rules_version));
   const ratios = days.map(r => /^\d+$/.test(r.buy_pct) ? Number(r.buy_pct) : null);
+  if (!dupes && !skippedNoDate && !runs.broken && todayData?.score_status==="complete") updateAudit(days,runs.items,ratios,versions);
   if (versions.size===1 && days[0].rules_version && ratios.every(v=>v!==null && v>=0 && v<=300)) {
     const counts = new Map();
     ratios.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
@@ -1984,6 +2150,7 @@ function resetToTodayData(){
   loadTodayData().then(()=>{ afterLoad(); loadOos(); loadScoreHistory(); });
 }
 function afterLoad(){
+  watchDelivery();
   lastGuidanceHold = guidanceHold(todayData);
   renderVersion();
   renderReduction();
@@ -2373,6 +2540,77 @@ function marketBrief(p, st){
   return '<dl class="brief">'+rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')+'</dl>'+
     '<p class="lab-hint">가격이 내려도 이익에 비해 여전히 비쌀 수 있습니다. 투자 심리와 지역 설문은 참고용으로, 경계·주의 개수에 포함하지 않습니다.</p>';
 }
+// Manual examples never enter the automated payload or score.
+function installChecks(){
+  const panel=document.getElementById('fundamentals');
+  const fields=['p0','e0','p1','e1'].map(id=>document.getElementById(id));
+  const counts=['adv','dec'].map(id=>document.getElementById(id));
+  const out=document.getElementById('pe-result'), breadth=document.getElementById('breadth-result');
+  let example=false;
+  const signed=n=>Math.abs(n)<0.005&&n!==0?'변동폭 0.005% 미만':(n>0?'+':'')+nf(n,2)+'%';
+  function update(){
+    const [p,e,q,f]=fields.map(i=>i.valueAsNumber);
+    out.textContent='종가와 예상 EPS를 모두 양수로 입력하세요.';
+    if ([p,e,q,f].every(n=>Number.isFinite(n)&&n>0&&n<=1e9&&n>=0.0001)) {
+      const prev=p/e, next=q/f;
+      out.textContent=(example?'가상 예시':'입력값 기준')+' · 주가 '+signed(100*(q/p-1))+' · 예상 EPS '+signed(100*(f/e-1))+
+        ' · 예상 PER '+nf(prev)+'배 → '+nf(next)+'배 ('+signed(100*(next/prev-1))+'). '+
+        (q<p && next>prev?'주가는 내렸지만 이익 대비 가격은 높아졌습니다.':'이 비율만으로 적정 가격을 알 수는 없습니다.');
+    } else if (fields.every(i=>i.value!=='')) out.textContent='각 값은 0.0001~10억 사이의 양수여야 합니다.';
+    const [a,b]=counts.map(i=>i.valueAsNumber);
+    breadth.textContent=[a,b].every(n=>Number.isInteger(n)&&n>=0&&n<=1000000)&&a+b>0 ?
+      '상승 비율 '+nf(100*a/(a+b),1)+'% · '+(a===b?'상승·하락 수가 같습니다.':(a>b?'상승':'하락')+' 종목이 '+nf(Math.abs(a-b),0)+'개 더 많습니다.') :
+      '0 이상의 정수를 입력하세요. 두 값의 합이 0이면 비율을 계산할 수 없습니다.';
+  }
+  panel.querySelectorAll('input').forEach(i=>i.autocomplete='off');
+  panel.addEventListener('input',e=>{ if(fields.includes(e.target))example=false; update(); });
+  for(const id of ['pe-example','pe-reset']) document.getElementById(id).onclick=()=>{
+    example=id==='pe-example';
+    fields.forEach((i,k)=>i.value=example?[100,5,85,3.75][k]:'');
+    update();
+  };
+  update();
+}
+function riskContext(p,st){
+  const ps=p.price_snapshot, mc=ps.macro||{}, r=st.r2;
+  const nd=ps.nasdaq100_drawdown_pct;
+  const ndOk=Number.isFinite(nd)&&nd>=0&&nd<=100&&ps.nasdaq100_date===ps.sp500_date;
+  let summary='나스닥 100 · 같은 날짜의 낙폭 확인 불가';
+  if(ndOk){
+    summary='나스닥 100은 고점 대비 '+dropText(nd)+'% 하락. '+
+      (nd>=TH.DD2&&!r.on?'낙폭이 10%를 넘거나 같아도 C는 S&P 500 기준이므로 나스닥 중심 계좌의 위험을 별도로 보세요.':
+      '두 지수의 고점 날짜가 다를 수 있어요. 낙폭을 단순 평균해 계좌 손실로 볼 수 없습니다.');
+  }
+  const evidence=[];
+  for (const [key,label,unit] of [['hy_oas','저신용 회사채 가산금리','%p'],['us_10y_real','미국 10년 실질금리','%']]){
+    const item=mc[key], age=(Date.parse(ps.sp500_date)-Date.parse(item?.date))/864e5;
+    const delta=seriesChange(item?.series,'diff');
+    if(!(age>=0&&age<=MACRO_MAX_AGE_DAYS[key])||!Number.isFinite(item?.value)||
+        !Number.isFinite(delta)||Math.abs(item.value-item.series.at(-1))>0.00001){
+      evidence.push(label+' · 최근 변화 확인 불가'); continue;
+    }
+    const direction=Math.abs(delta)<0.005?'변화 0.005%p 미만':_sg(delta,2)+'%p';
+    let line=label+' '+nf(item.value)+unit+' ('+esc(item.date)+') · 20개 관측 전보다 '+direction+'. ';
+    if(key==='hy_oas'){
+      const rank=p.inputs.hy_3y_percentile;
+      if(p.input_details?.hy_3y_percentile?.date===item.date&&Number.isFinite(rank)&&rank>=0&&rank<=100) line+='최근 3년 중 백분위 '+nf(rank,1)+'. ';
+      line+='과거보다 높은 수준인지와 최근 빠르게 오르는지는 별개입니다. 투자등급 회사채까지 금리 차이가 커지면 자금 조달 부담이 더 넓게 퍼지는지 확인하세요.';
+    } else line+='실질금리가 오르면 미래 이익의 현재가치가 낮아질 수 있습니다. 이익 전망 변화도 함께 보세요.';
+    evidence.push(line);
+  }
+  const threshold=r.high*(1-TH.DD2/100);
+  const further=(1-threshold/r.close)*100;
+  if(further>0&&Number.isFinite(further)) evidence.unshift('현재 고점을 고정하면 낙폭 10%에 해당하는 종가는 '+nf(threshold)+
+    '입니다. 현재 종가에서 '+(further<0.01?'0.01% 미만':nf(further)+'%')+' 더 내려야 합니다. 고점과 200일 평균은 매일 바뀔 수 있습니다.');
+  const focus={
+    A:'다음 점검은 보유 비중입니다. 경고가 적어도 한 종목이나 업종에 위험이 몰릴 수 있어요.',
+    B:'다음 점검은 경고의 범위입니다. 하락이 한 지수에 집중되는지, 회사채 금리 차이까지 커지는지 비교하세요.',
+    C:'다음 점검은 현금 여력입니다. 아래 계산기에서 추가 하락 뒤 남는 현금과 필요한 생활비를 비교하세요.'
+  };
+  return '<div class="decision-context">'+summary+'<br>'+focus[st.cur]+'</div><details class="plan-guide"><summary>낙폭·금리·신용 위험을 함께 읽는 법</summary>'+
+    evidence.map(t=>'<p>'+t+'</p>').join('')+
+    '<p>주가와 변동성은 같은 충격에 반응할 수 있습니다. 경고 개수는 서로 독립적인 사건 수나 손실 확률을 뜻하지 않습니다. 이 자료만으로 하락 원인을 확정할 수 없습니다.</p></details>';
+}
 function renderSummary(){
   const el = document.getElementById('sum-body');
   const hold = guidanceHold(todayData);
@@ -2396,7 +2634,7 @@ function renderSummary(){
     `<div class="decision-action"><b>지금 할 일</b><br>${PLAN_ROWS[cur][1]}</div>` +
     `<div class="evidence"><b>계획을 바꿀 근거가 있나요?</b><br>이 지표만으로 정기 매수액을 바꿀 근거는 부족합니다. 정기 매수와 비중 조정은 별개예요. 계좌의 주식 비중과 필요한 현금을 따로 확인하세요.</div>` +
     `<div class="evidence">${correctionRuleText(r2)}<p><b>다시 점검할 때</b> · ${ctx.next}</p></div>` +
-    marketBrief(todayData,st) +
+    riskContext(todayData,st) + marketBrief(todayData,st) +
     `<div class="decision-context">S&P 500 · ${ctx.trend}<br><span class="pending">${esc(crosscheckLabel(todayData))}</span></div>` +
     `<div class="evidence"><b>경계 ${m.n2}개</b> ${names('s2')}<br><b>주의 ${m.n1}개</b> ${names('s1')}` +
     (missing ? `<div>자료 부족으로 집계 제외 · ${missing}</div>` : '') +
@@ -2726,7 +2964,13 @@ function mountScenario(el) {
     const run=seq=>scenarioPath(amt,w/100,split/100,fx,extra,seq,floor);
     const indep=run(false);
     const now=run(true);
-    output.innerHTML='<p>독립 계산은 매번 처음부터, 순차 계산은 앞선 거래를 반영해요. 남은 현금과 총자산은 순차 계산 기준이에요.</p><table style="width:100%;min-width:555px;text-align:right;line-height:2"><thead><tr><th>S&P 500</th><th>독립 계산</th><th>순차 거래 전 비중</th><th>순차 대응</th><th>남은 현금</th><th>총자산</th></tr></thead><tbody>'+
+    const shock=indep[2], gap=shock.total-amt;
+    const exposure=amt*w/100;
+    const impact='<div class="impact"><b>두 지수의 하락이 내 계좌에 미치는 영향</b><br>S&P 500 −20%, 나스닥 100 −'+fmt(20+extra)+'%, 원/달러 '+fmt(fx)+'% 가정<br>'+
+      '거래 없이 보유하면 총자산 '+fmt(shock.total)+'만 원 · 시작 대비 '+(gap>0?'+':'')+fmt(gap)+'만 원 ('+fmt(gap/amt*100)+'%).<br>'+
+      '환율 변동 전 주식 손익 · S&P 500 '+fmt(-exposure*split/100*.2)+'만 원, 나스닥 100 '+fmt(-exposure*(1-split/100)*(20+extra)/100)+'만 원.<br>'+
+      '환율에 따른 추가 손익 '+fmt((shock.total-amt*(1-w/100))*fx/(100+fx))+'만 원. 두 지수의 구성 종목은 겹칠 수 있습니다. 생활비로 남길 현금이 충분한지 아래 표에서 확인하세요.</div>';
+    output.innerHTML=impact+'<p>독립 계산은 매번 처음부터, 순차 계산은 앞선 거래를 반영해요. 남은 현금과 총자산은 순차 계산 기준이에요.</p><table style="width:100%;min-width:555px;text-align:right;line-height:2"><thead><tr><th>S&P 500</th><th>독립 계산</th><th>순차 거래 전 비중</th><th>순차 대응</th><th>남은 현금</th><th>총자산</th></tr></thead><tbody>'+
       now.map((r,k)=>'<tr><td>'+(-r.drop)+'%</td><td>'+action(indep[k])+'</td><td>'+weightText(r.weight)+'%</td><td>'+action(r)+'</td><td>'+fmt(r.cash)+'</td><td>'+fmt(r.total)+'</td></tr>').join('')+'</tbody></table>'+
       '<p>각 행은 시작가 대비 누적 하락입니다. 예를 들어 −30%에서 매수했다면 −40%에서는 늘어난 주식 수를 적용합니다.</p>'+
       '<p>나스닥100은 같은 폭에 추가 하락분을 더합니다. 환율과 추가 하락은 첫 행부터 한 번 적용합니다. 환노출 주식의 원화 수익률은 (1 + 달러 수익률) × (1 + 환율 변동률) − 1입니다. 거래는 두 지수의 당시 비율대로 진행합니다. 현금 하한은 추가 매수만 제한합니다. 비용·세금·입금은 제외합니다.</p>';
@@ -2736,6 +2980,7 @@ function mountScenario(el) {
 }
 /* portfolio-end */
 
+installChecks();
 mountScenario(document.getElementById('stress-path'));
 </script>
 </body>
