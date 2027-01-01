@@ -2,8 +2,9 @@ name: Daily Score Update
 
 on:
   schedule:
-    # 21:30 UTC = 미국 동부시간 장 마감(16:00 ET) 후 여유를 둔 시각.
-    # 서머타임 여부에 따라 1시간 정도 오차가 있을 수 있음 — 필요시 조정.
+    # Additional opportunity for a delayed scheduler. Before the US close,
+    # market_clock targets only the previous completed session. No waiting loop.
+    - cron: "17 18 * * 1-5"   # 03:17 KST, opportunistic only
     - cron: "30 21 * * 1-5"   # 06:30 KST
     - cron: "17 23 * * 1-5"   # 08:17 KST, one catch-up opportunity
   workflow_dispatch: {}        # 수동 실행 버튼 (즉시 갱신용)
@@ -64,6 +65,7 @@ jobs:
       - name: Check latest completed US session
         id: plan
         env:
+          EARLY_ATTEMPT: ${{ github.event.schedule == '17 18 * * 1-5' }}
           PAGES_DEPLOY_EXPIRES_ON: ${{ vars.PAGES_DEPLOY_EXPIRES_ON }}
         run: python3 scripts/market_clock.py
 
@@ -227,5 +229,9 @@ jobs:
         run: |
           echo "Mode $MODE · compute $COMPUTE · commit $COMMIT · publish $PUBLISH" >> "$GITHUB_STEP_SUMMARY"
           test "$COMPUTE" = success
+          if [[ "$MODE" == defer ]]; then
+            test "$COMMIT" = skipped && test "$PUBLISH" = skipped
+            exit $?
+          fi
           if [[ "$MODE" != verify ]]; then test "$COMMIT" = success; fi
           if [[ "$ENABLED" == true ]]; then test "$PUBLISH" = success; fi

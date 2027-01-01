@@ -148,11 +148,16 @@ def credential_notice(today, expiry):
     return ""
 
 
-def plan(now, payload, scheduled):
+def plan(now, payload, scheduled, early=False):
     close = latest_close(now)
     due = datetime.combine(close.date(), time(21, 30), UTC)
     issue = snapshot_issue(payload, now)
     minutes = int((now - due).total_seconds() // 60)
+    # Extra opportunity only. Never ingest an in-progress US trading day.
+    if scheduled and early:
+        local = now.astimezone(NY)
+        if local.date() != close.date() or local.time() < time(16, 15):
+            return "defer", minutes
     if scheduled and not issue:
         return "verify", minutes
     return "compute", minutes
@@ -161,7 +166,8 @@ def plan(now, payload, scheduled):
 if __name__ == "__main__":
     now = datetime.now(UTC)
     current = json.loads(Path("docs/data/latest.json").read_text(encoding="utf-8"))
-    mode, offset = plan(now, current, os.getenv("GITHUB_EVENT_NAME") == "schedule")
+    mode, offset = plan(now, current, os.getenv("GITHUB_EVENT_NAME") == "schedule",
+                        early=os.getenv("EARLY_ATTEMPT") == "true")
     expected = latest_close(now).date()
     report(f"Expected close {expected} · {mode} · {offset:+} min from primary schedule · {now.isoformat()}")
     if mode == "compute" and offset >= 60:

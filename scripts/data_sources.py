@@ -102,7 +102,7 @@ def fetch_price_series(ticker: str, period: str = "1y"):
 def drop_unfinished_last_bar(series, now_utc=None):
     """미국 장이 아직 안 끝났는데 마지막 봉 날짜가 오늘(미 동부시간)이면 그 봉(장중 미확정 값)을 버린다.
     마감 기준은 16:15 ET(여유 15분). 휴장일은 오늘 봉이 아예 없으므로 영향 없음.
-    자동 실행(21:30 UTC)은 항상 마감 후라 그대로 통과하고, 장중 수동 실행만 걸러진다."""
+    자동·수동 실행 모두 같은 확정 기준을 적용한다."""
     if series is None or len(series) == 0:
         return series
     from datetime import datetime, timezone
@@ -493,6 +493,12 @@ def _parse_cape_percentile(xls_bytes: bytes, lookback_years: int) -> Optional[fl
                     low=float(min(history)), high=float(max(history)), median=float(sorted(history)[len(history) // 2]),
                     month_ago_value=float(series.iloc[-2]) if len(series) > 1 else None,
                     lagged_percentile=lagged_pct)
+        # The optional earnings extension cannot disable CAPE.
+        try:
+            from scripts.market_review import earnings_points
+            DETAILS["_quarterly"] = earnings_points(df)
+        except (KeyError, TypeError, ValueError, ArithmeticError):
+            DETAILS.pop("_quarterly", None)
         return _percentile_rank(history, current_cape)
     except Exception as e:
         _note_fail("cape_percentile", "CAPE 파일 해석 실패: " + describe_error(e) + " (Shiller 파일 구조 변경 가능성)", "fetch_cape_percentile")
@@ -503,7 +509,7 @@ def _parse_cape_percentile(xls_bytes: bytes, lookback_years: int) -> Optional[fl
 MACRO_SERIES_POINTS = 60  # 매크로 칸 추이 그래프에 쓰는 최근 관측 개수
 
 
-def fetch_yfinance_snapshot(ticker: str, period: str = "4mo", us_close_only: bool = False) -> Optional[dict]:
+def fetch_yfinance_snapshot(ticker: str, period: str = "4mo", us_close_only: bool = False, *, through=None) -> Optional[dict]:
     """최근 시계열의 마지막 관측값과 관측일을 반환한다. 실패 시 None.
     us_close_only=True면 미국 장중에 미확정인 오늘 봉은 제외한다(VIX처럼 점수 입력에 쓰이는 지수용)."""
     key = _YF_KEYS.get(ticker, f"macro:{ticker}")
@@ -515,6 +521,8 @@ def fetch_yfinance_snapshot(ticker: str, period: str = "4mo", us_close_only: boo
             return None
         valid = data["Close"].dropna()
         valid = valid[valid.map(_finite_positive)]
+        if through is not None:
+            valid = valid[valid.index.date <= through]
         if us_close_only:
             valid = drop_unfinished_last_bar(valid)
         if valid.empty:
@@ -559,8 +567,11 @@ def fetch_macro_snapshot() -> dict:
     """대시보드용 매크로 스냅샷. 모든 필드는 실제 관측값만 반환하며 실패 시 None."""
     # Yahoo Finance: USD/KRW, 달러지수, VIX. Treasury와 HY OAS는 FRED 최신 관측값 우선.
     out = {}
+    from datetime import datetime, timezone
+    from scripts.market_clock import latest_close
+    cutoff = latest_close(datetime.now(timezone.utc)).date()
     for key, ticker in (("usd_krw", "USDKRW=X"), ("dxy", "DX-Y.NYB")):
-        item = fetch_yfinance_snapshot(ticker, "4mo")
+        item = fetch_yfinance_snapshot(ticker, "4mo", through=cutoff)
         out[key] = item
     for key, series_id in (("us_2y", "DGS2"), ("us_10y", "DGS10"), ("us_10y_real", "DFII10"), ("hy_oas", "BAMLH0A0HYM2")):
         item = None

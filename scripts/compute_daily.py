@@ -25,7 +25,7 @@ from score_engine import compute_score, default_config
 from scripts import data_sources as ds
 from scripts import freshness, market_clock
 from scripts import price_crosscheck
-from scripts import reduction_signals
+from scripts import reduction_signals, market_review
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO_ROOT / "docs" / "data"
@@ -446,6 +446,14 @@ def main():
     _write_rule_recalibration()
 
     if not blocked:
+        if not missing:
+            try:
+                previous = json.loads(latest_path.read_bytes())
+                if not isinstance(previous, dict):
+                    previous = {}
+            except (OSError, ValueError):
+                previous = {}
+            market_review.attach(payload, previous, oos_status, ds.DETAILS.get("_quarterly", {}))
         _atomic_write_json(latest_path, payload)
     else:
         print(f"[주의] {blocked}")

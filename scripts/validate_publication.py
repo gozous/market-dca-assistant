@@ -6,8 +6,10 @@ from pathlib import Path
 
 if __package__:
     from .market_clock import require_evidence, score_issue
+    from .market_review import validate_review
 else:
     from market_clock import require_evidence, score_issue
+    from market_review import validate_review
 
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FRED_API_KEY = re.compile(r"^[a-z0-9]{32}$", re.IGNORECASE)
@@ -253,6 +255,7 @@ def validate_snapshot(data_dir):
     if latest.get("score_status") != "complete" or latest.get("missing_items") != [] or score_issue(latest):
         raise ValueError("incomplete or inconsistent latest score")
     validate_links(latest, official, runs, reduction)
+    validate_review(latest)
 
 def main():
     parser = argparse.ArgumentParser()
