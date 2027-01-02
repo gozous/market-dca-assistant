@@ -2,10 +2,18 @@
 
 **Updated:** 2027-01-02
 **Project repository:** https://github.com/gozous/market-dca-assistant
-**Verified source baseline:** `800c043841b5027459e8b3ab9a19196ab040f6f4`
-**Release branch:** `feature/market-evidence-20270101`
+**Verified source baseline:** `26369ef51fb52b792af881aa9d921ef51709bc08`
+**Release branch:** `feature/global-observations-20270102`
 **Governance:** operating system 1.8.0 · project instructions 1.1.0
-**Stage:** v2027-01-02.1. The release PR tracks publication checks and live status.
+**Stage:** v2027-01-02.2. The release PR tracks publication checks and live status.
+
+## Public reports, commentary and holdings · 2027-01-02
+
+- DEC-20270102-02. Proceed with a public evidence tab on the existing Pages site under the user's no-added-cost constraint. No account changes, new schedules, external AI, private research or paid services. Keep market inputs, rules and trade guidance unchanged. Use existing public Linux job only when a daily calculation succeeds.
+- Prefer direct feeds and structured comparisons over paid research archives or unsupported sentiment scores. Selected central banks, BIS, Howard Marks memos and SEC filings. Public titles, links, publisher dates, KST first-seen dates and selected numerical comparisons only. Never persist downloaded source documents. Exact URL and conservative syndicated title matching reduce duplicate entries. Coverage and headline topic tagging are incomplete. Same-link revisions require original source review.
+- First snapshot 169 entries, 46,060 bytes after syndication checks. Approximate browser window 190 days, at most 230 entries, compact supplement at most 110,000 bytes. Unfiltered outcomes use up to 365 distinct collection dates. Group identical next US closes and require subsequent 5/20/60 closes. One initial collection date, no mature samples. No claims of attribution, forecasting skill, trades or individual holdings.
+- Guardrails chosen for logical bytes, independent of Git history, artifacts or account quotas. Stop additional records above 30 MB per calendar year or 300 MB total. Validate site below 50 MB. Archive monthly in records/public outside Pages. Observe partial sources, stalled dates, changed formats and quota warnings. Existing daily workflow has a two-minute optional fetch step, isolated from credentials. Verify the first scheduled run separately. If needed revert collector and tab through reviewed PR, retaining newer history and archived public metadata.
+- Independent QA compared eight SEP values, 29 overlapping share positions and UI widths. Fixed malformed supplement isolation, ledger mutation detection and source date labels. Local regression suites 262 + 459 + 9 passed. Publication, data boundary and exact market payload checks passed. See release PR for CI and live readback.
 
 ## Market evidence and delivery · 2027-01-02
 

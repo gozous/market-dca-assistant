@@ -84,6 +84,12 @@ jobs:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python3 scripts/compute_daily.py
 
+      - name: Refresh optional public observations without keys
+        if: steps.compute.outcome == 'success' && github.event.repository.private == false
+        timeout-minutes: 2
+        continue-on-error: true
+        run: python3 scripts/public_watch.py collect
+
       # 기록 정합성 검사. 실패하더라도 실패 이력을 보존하기 위해 artifact 업로드까지 진행한다.
       - name: Check history integrity
         id: integrity
@@ -174,6 +180,10 @@ jobs:
           echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
           git config user.name "market-dca-bot"
           git config user.email "actions@users.noreply.github.com"
+          if [[ "${{ needs.compute.outputs.compute_outcome }}" == success && -d records/public ]]; then
+            python3 scripts/public_watch.py archive
+            git add -- records/public/*.jsonl
+          fi
           git add -A docs/data
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"

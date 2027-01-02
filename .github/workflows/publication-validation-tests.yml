@@ -5,6 +5,8 @@ on:
     paths:
       - "scripts/market_clock.py"
       - "scripts/market_review.py"
+      - "scripts/public_watch.py"
+      - "tests/test_public_watch.py"
       - "tests/test_market_review.py"
       - "scripts/price_crosscheck.py"
       - "scripts/reduction_signals.py"
@@ -33,6 +35,8 @@ on:
     paths:
       - "scripts/market_clock.py"
       - "scripts/market_review.py"
+      - "scripts/public_watch.py"
+      - "tests/test_public_watch.py"
       - "tests/test_market_review.py"
       - "scripts/price_crosscheck.py"
       - "scripts/reduction_signals.py"
@@ -139,7 +143,7 @@ jobs:
           python-version: "3.12"
       - run: |
           python3 -m pip install -r scripts/requirements.txt pytest
-          python3 -m pytest tests/test_history_integrity.py tests/test_market_integrity.py tests/test_backtest.py tests/test_reduction_signals.py tests/test_price_crosscheck.py tests/test_market_review.py -q
+          python3 -m pytest tests/test_history_integrity.py tests/test_market_integrity.py tests/test_backtest.py tests/test_reduction_signals.py tests/test_price_crosscheck.py tests/test_market_review.py tests/test_public_watch.py -q
 
   artifact-upload:
     runs-on: ubuntu-latest

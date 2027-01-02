@@ -454,6 +454,8 @@ def main():
             except (OSError, ValueError):
                 previous = {}
             market_review.attach(payload, previous, oos_status, ds.DETAILS.get("_quarterly", {}))
+            if previous.get("public_watch"):
+                payload["public_watch"] = previous["public_watch"]
         _atomic_write_json(latest_path, payload)
     else:
         print(f"[주의] {blocked}")

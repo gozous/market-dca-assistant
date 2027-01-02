@@ -777,3 +777,28 @@ def test_equal_spend_control(page):
        return [score.spent,control.spent];
     }""")
     assert value==[210,210]
+
+
+def test_world_outcomes_are_by_distinct_start_not_headlines(page):
+    result=page.evaluate("""()=>{
+      const series=Array.from({length:62},(_,i)=>({date:String(i).padStart(2,'0'),price:100}));
+      series[6].price=105;series[21].price=97;
+      const div=document.createElement('div');
+      div.innerHTML=worldStudy([{f:'00'},{f:'00'}],series);
+      return [...div.querySelectorAll('tbody tr')].map(r=>[...r.cells].map(c=>c.textContent));
+    }""")
+    assert result==[['5거래일','1 / 1','5.00%','100.0%'],['20거래일','1 / 1','-3.00%','0.0%'],
+                    ['60거래일','1 / 1','0.00%','0.0%']]
+
+
+def test_world_bad_data_does_not_break_market(page):
+    assert page.evaluate("""()=>{
+      const backup=todayData, rec=worldRecords;
+      try{
+        todayData={...backup,public_watch:{asof:'2027-01-01',items:[{s:'sep',x:null}],errors:[]}};
+        afterLoad();
+        return !worldReady && we('status').textContent.includes('보류') &&
+          !worldLink('javascript:alert(1)','bad').includes('href') &&
+          !worldLink('https://untrusted.example/','bad').includes('href');
+      }finally{todayData=backup;worldRecords=rec;renderWorld();}
+    }""")
