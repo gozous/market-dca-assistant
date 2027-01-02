@@ -348,6 +348,24 @@
   #regimes :is(th,td):nth-child(2){width:16%}
   #regimes,#drivers,#auto-eps{word-break:keep-all;overflow-wrap:anywhere;line-height:1.75}
   #auto-eps{border-bottom:1px solid var(--border);padding:8px 0 14px}
+  #pane-world{overflow-wrap:anywhere;word-break:keep-all}
+  #pane-world h3{font:650 16px/1.55 var(--display);margin:0 0 6px}
+  #pane-world a{color:#a6d2ff;text-underline-offset:3px}
+  #pane-world article{padding:17px 0;border-top:1px solid var(--border);line-height:1.65;font-size:15px}
+  #pane-world small{display:block;color:var(--text-dim);margin:5px 0;font-size:13px}
+  #pane-world table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+  #pane-world :is(td,th){padding:9px 3px;text-align:right;border-bottom:1px solid var(--border);white-space:normal}
+  #pane-world th{color:#83daca;font-weight:500}
+  #pane-world :is(td,th):first-child{text-align:left}
+  .world-controls{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin:16px 0}
+  .world-controls :is(input,select){padding:10px;background:var(--panel-2);color:var(--text);border:1px solid #455575;border-radius:8px;font:400 15px var(--display);min-width:0;width:100%}
+  @media(max-width:660px){
+    .world-controls{grid-template-columns:1fr 1fr}
+    #world-search{grid-column:1/-1}
+    .tabs .tab-btn{font-size:12px;letter-spacing:-.03em;padding:12px 0;white-space:nowrap}
+    .tabs .tab-btn span{display:none}
+    #pane-world table{font-size:12px}
+  }
 </style>
 </head>
 <body>
@@ -385,6 +403,7 @@
     <button class="tab-btn" role="tab" id="tab-index" aria-controls="pane-index" aria-selected="false" onclick="showTab('index')"><span>② </span>지수 추이</button>
     <button class="tab-btn" role="tab" id="tab-macro" aria-controls="pane-macro" aria-selected="false" onclick="showTab('macro')"><span>③ </span>매크로</button>
     <button class="tab-btn" role="tab" id="tab-oos" aria-controls="pane-oos" aria-selected="false" onclick="showTab('oos')"><span>④ </span>검증·실험</button>
+    <button class="tab-btn" role="tab" id="tab-world" aria-controls="pane-world" aria-selected="false" onclick="showTab('world')"><span>⑤ </span>글로벌</button>
   </nav>
 
   <section class="tab-pane" id="pane-score" role="tabpanel" aria-labelledby="tab-score">
@@ -528,6 +547,35 @@
     </div>
   </div>
 
+  </section>
+
+  <section class="tab-pane" id="pane-world" role="tabpanel" aria-labelledby="tab-world" hidden>
+    <div class="panel study">
+      <div class="lab-title"><h2>세계 시장에서 달라진 점</h2></div>
+      <p id="world-status" role="status">공개 자료를 확인하고 있습니다.</p>
+      <div id="world-focus"></div>
+      <details class="read-more"><summary>수집 범위와 저장 용량</summary>
+        <p>미국·유럽·영국·캐나다·일본·호주 중앙은행, 국제결제은행(BIS), 오크트리의 하워드 막스 메모, 미국 SEC 버크셔 공시를 선별합니다. 발행처마다 제공량이 달라 건수를 시장의 합의로 해석할 수 없습니다.</p>
+        <p>게시일은 실제 발언일과 다를 수 있습니다. 제목으로 대표 주제 하나를 추정합니다. 같은 주소와 일부 재게시 연설은 합쳤지만 제목이 다르면 중복될 수 있습니다. 원문 정정은 링크에서 확인하세요. 매수 점수와 비중에는 반영하지 않습니다.</p>
+        <p id="world-storage"></p>
+      </details>
+    </div>
+    <div class="panel study">
+      <div class="lab-title"><h2>자료를 확인한 뒤 시장은 어떻게 움직였나요?</h2></div>
+      <div class="world-controls">
+        <input type="search" id="world-search" aria-label="인물, 기관, 제목 검색" placeholder="인물·기관·제목 검색" maxlength="100">
+        <select id="world-kind" aria-label="자료 유형"><option value="">전체 유형</option></select>
+        <select id="world-topic" aria-label="대표 주제"><option value="">전체 주제</option></select>
+      </div>
+      <p id="world-count" aria-live="polite"></p>
+      <div id="world-results"></div>
+      <details class="read-more"><summary>통계 계산법과 주의점</summary>
+        <p>전체 통계는 최근 365개 수집일, 검색·필터 적용 시에는 화면 목록을 사용합니다. 자료의 최초 수집일(한국)보다 날짜가 늦은 첫 미국 거래일 종가부터 계산합니다. 같은 시작일은 한 번만 세고 5·20·60거래일 뒤의 S&amp;P 500 가격 변화를 비교합니다. 상승은 수익률이 0%를 넘은 경우입니다.</p>
+        <p>이전 발표를 소급해 성과에 넣지 않습니다. 배당·환율은 제외합니다. 관찰 구간이 겹치며 다른 뉴스도 영향을 줍니다. 이 수치로 발언의 인과관계나 전망 적중률을 판단할 수 없습니다.</p>
+      </details>
+      <div id="world-list"></div>
+      <button id="world-more" class="research-link" type="button" hidden>자료 더 보기</button>
+    </div>
   </section>
 
   <section class="tab-pane" id="pane-oos" role="tabpanel" aria-labelledby="tab-oos" hidden>
@@ -1521,7 +1569,7 @@ function setUpdatedBadge(payload){
 }
 
 // 화면 코드 버전. 화면(index.html)을 고칠 때마다 올린다. 사이트 맨 위의 이 값이 새 번호로 보이면 새 화면이 배포된 것이다.
-const APP_VERSION = '2027-01-02.1';
+const APP_VERSION = '2027-01-02.2';
 // Recheck an open dashboard without resetting sliders or silently changing the data.
 // Only check for a new file while a visible dashboard is waiting for data.
 let lastProbe=0, probing=false;
@@ -2005,6 +2053,7 @@ function updateAudit(days,runs,ratios,versions){
   if(!scoreMatches(todayData)||rec.length<2||versions.size!==1||days[0].rules_version!==todayData.rules_version||
      ratios.some(v=>v===null||v<0||v>300)||rec.some(x=>!Number.isFinite(x.price)||x.price<=0||x.price>1e9)||
      !days.every(reliableRecord))return;
+  worldRecords=rec;worldFilter();
   let late=0;
   const orders=rec.slice(1).map(({price,start},i)=>{
     const signal=rec[i];
@@ -2132,7 +2181,126 @@ async function loadOos(){
 }
 
 /* ---------------- Tabs ---------------- */
-const TAB_IDS = ['score', 'index', 'macro', 'oos'];
+const worldSources={
+  fedpolicy:'미 연준 정책',fedspeech:'미 연준 연설',fedpaper:'미 연준 연구',sep:'미 연준 전망',
+  ecb:'유럽중앙은행',boj:'일본은행',boe:'영란은행',boc:'캐나다은행',rba:'호주중앙은행',
+  bis:'BIS 연설',paper:'BIS 연구',marks:'오크트리 · 하워드 막스',brk:'SEC · 버크셔 해서웨이'
+};
+const worldKinds={outlook:'수치 전망',holding:'보유 공시',speech:'발언·기고',paper:'연구·자료',policy:'정책 발표'};
+const worldTopics={ai:'인공지능',inflation:'물가·임금',rates:'금리·정책',risk:'신용·안정',fx:'외환',activity:'경기·고용',other:'기타'};
+const worldHosts=new Set(['www.federalreserve.gov','www.bis.org','www.ecb.europa.eu','www.boj.or.jp','www.bankofcanada.ca','www.bankofengland.co.uk','www.rba.gov.au','www.oaktreecapital.com','www.sec.gov']);
+const we=id=>document.getElementById('world-'+id);
+let worldRecords=null, worldLimit=10;
+function worldLink(u,label){
+  try{
+    const url=new URL(u);
+    if(url.protocol==='https:' && worldHosts.has(url.host) && !url.username && !url.password)
+      return '<a href="'+esc(url.href)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
+  }catch(_){}
+  return esc(label);
+}
+function worldTable(head,body){
+  return '<table><thead><tr>'+head.map(s=>'<th scope="col">'+esc(s)+'</th>').join('')+'</tr></thead><tbody>'+
+    body.map(row=>'<tr>'+row.map(s=>'<td>'+esc(s)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function worldDetail(r){
+  const x=r.x;
+  if(r.s==='sep'){
+    const rows=['실질 성장률','실업률','개인소비지출 물가(PCE)','연말 정책금리'].map((v,i)=>{
+      const now=x[2*i+1],old=x[2*i+2];
+      return [v,old.toFixed(1)+'%',now.toFixed(1)+'%',(now>old?'+':'')+(now-old).toFixed(1)+'%p'];
+    });
+    return '<h3>'+esc(x[0])+'년 미국 전망이 어떻게 바뀌었나요?</h3><p>'+esc(r.d)+' · '+worldLink(r.u,'연준 회의 참가자 전망 중앙값')+'</p>'+
+      worldTable(['지표','직전 전망','이번 전망','변화'],rows)+
+      '<p>'+(x[1]>x[2]&&x[7]>x[8]?'성장률과 금리 전망이 함께 올랐습니다. 기업 매출에는 유리할 수 있지만, 높은 금리는 미래 이익의 현재 가치를 낮춥니다. ':'')+
+      '실제 이익 전망과 장기금리도 같은 방향인지 확인하세요. 연말 금리 전망은 확정된 정책이 아닙니다.</p>';
+  }
+  if(r.s==='brk'){
+    const [before,end,url,[up,down,n],names]=x;
+    return '<h3>버크셔의 보유 주식 수는 어떻게 달라졌나요?</h3><p>'+worldLink(url,before)+' → '+worldLink(r.u,end)+' · 공시 '+esc(r.d)+'</p>'+
+      '<p>두 분기 모두 보유한 '+esc(n)+'종목 중 <b>'+esc(up)+'개 증가 · '+esc(down)+'개 감소</b> · '+esc(n-up-down)+'개 유지</p>'+
+      '<details class="read-more"><summary>변동 종목 중 기말 평가액 상위 '+names.length+'개</summary>'+
+      worldTable(['종목','이전(주)','이번(주)'],names.map(([name,a,b])=>[name,a.toLocaleString('ko-KR'),b.toLocaleString('ko-KR')]))+'</details>'+
+      '<p>13F 공시는 시차가 있습니다. 신규·전량 처분·옵션은 비교에서 빠지고 주식 분할도 수량을 바꿉니다. 개인의 매매 시점이나 현재 보유량은 알 수 없습니다.</p>';
+  }
+  if(r.u==='https://www.oaktreecapital.com/insights/memo/a-layman-thinks-about-ai')
+    return '<h3>하워드 막스가 던진 질문</h3><p>'+esc(r.d)+' · '+worldLink(r.u,r.t)+'</p><p>AI가 성공해도 투자자가 높은 수익을 얻을지는 매입 가격에 달려 있다는 견해입니다. 내 종목의 가격이 이미 얼마나 빠른 이익 성장을 전제하는지 점검해 보세요.</p>';
+  return '';
+}
+function worldStudy(rows,rec){
+  if(!rows.length)return '<p>조건에 맞는 자료가 없습니다.</p>';
+  if(!rec?.length)return '<p>연속된 지수 기록을 확인할 때까지 계산을 보류합니다.</p>';
+  const starts=new Set();
+  let pending=false;
+  for(const day of new Set(rows.map(r=>r.f))){
+    if(day<rec[0].date)continue;
+    const i=rec.findIndex(r=>r.date>day);
+    if(i<0)pending=true;
+    else starts.add(i);
+  }
+  const table=[5,20,60].map(h=>{
+    const samples=[...starts].filter(i=>i+h<rec.length).map(i=>100*(rec[i+h].price/rec[i].price-1));
+    const n=samples.length;
+    return [h+'거래일',n+' / '+(starts.size+Number(pending)),n?(samples.reduce((a,b)=>a+b,0)/n).toFixed(2)+'%':'대기',
+      n?(100*samples.filter(x=>x>0).length/n).toFixed(1)+'%':'대기'];
+  });
+  const excluded=new Set(rows.filter(r=>r.f<rec[0].date).map(r=>r.f)).size;
+  return (excluded?'<p>지수 기록 시작 전 수집일 '+excluded+'일 제외</p>':'')+
+    worldTable(['기간','완료 / 전체','평균 등락','상승 비율'],table);
+}
+function worldUnavailable(){
+  we('status').textContent='공개 자료 형식 오류로 해석과 통계를 보류합니다.';
+  for(const key of ['focus','count','storage','list','results'])we(key).replaceChildren();
+  we('more').hidden=true;
+}
+let worldReady=false;
+function worldFilter(){
+  if(!worldReady)return;
+  try{worldSelection();}catch(_){worldReady=false;worldUnavailable();}
+}
+function worldSelection(){
+  const data=todayData?.public_watch;
+  const term=we('search').value.trim().toLowerCase(),kind=we('kind').value,topic=we('topic').value;
+  const rows=(data?.items||[]).filter(r=>(!kind||kind===r.k)&&(!topic||topic===r.q)&&
+    [r.a,r.t,r.s,worldSources[r.s],worldTopics[r.q]].join(' ').toLowerCase().includes(term));
+  const all=data?.days?.length&&!term&&!kind&&!topic;
+  const sample=all?data.days.map(([f])=>({f})):rows;
+  const n=all?data.days.reduce((a,p)=>a+p[1],0):rows.length;
+  we('count').textContent=(all?'전체 기록 ':'목록에서 선택 ')+n+'건 · 최초 수집일 '+new Set(sample.map(r=>r.f)).size+'일';
+  we('results').innerHTML=worldStudy(sample,worldRecords);
+  we('list').innerHTML=rows.slice(0,worldLimit).map(r=>'<article><small>'+esc(worldSources[r.s])+' · '+esc(worldKinds[r.k])+' · '+esc(worldTopics[r.q])+'</small><div>'+
+    worldLink(r.u,r.t)+'</div><small>'+esc(r.a?r.a+' · ':'')+'출처 게시 '+esc(r.d)+' · 첫 수집 '+esc(r.f)+'</small>'+
+    (r.x?'<details class="read-more"><summary>수치 비교</summary>'+worldDetail(r)+'</details>':'')+'</article>').join('');
+  we('more').hidden=rows.length<=worldLimit;
+}
+function renderWorld(){
+  worldReady=false;
+  try{worldOverview();}catch(_){worldReady=false;worldUnavailable();}
+}
+function worldOverview(){
+  const b=todayData?.public_watch;
+  we('focus').innerHTML='';
+  we('storage').textContent='';
+  if(!b?.items?.length){
+    worldUnavailable();
+    we('status').textContent='공개 자료가 없어 해석을 보류합니다.';
+    return;
+  }
+  worldReady=true;
+  const delayed=Date.now()-Date.parse(b.asof+'T00:00:00+09:00')>5*86400000;
+  we('status').textContent='수집 점검 '+b.asof+' (한국) · 최근 목록 '+b.items.length+'건'+
+    (delayed?' · 갱신 지연':'')+(b.paused?' · 수집 한도 도달':'')+
+    (b.errors.length?' · 갱신 실패, 이전 기록만 표시 가능 — '+b.errors.map(k=>worldSources[k]).join(', '):'');
+  we('focus').innerHTML=['sep','brk','marks'].map(s=>b.items.find(r=>r.s===s&&worldDetail(r))).filter(Boolean).map(r=>'<article>'+worldDetail(r)+'</article>').join('');
+  we('storage').textContent='누적 '+b.count+'건 · 올해 '+(b.year_bytes/1000).toFixed(1)+'KB / 30MB · 전체 '+(b.total_bytes/1000).toFixed(1)+'KB / 300MB. 원문 파일과 Git 이력은 제외합니다. 검색 범위는 최근 약 190일 중 최대 230건입니다.';
+  worldFilter();
+}
+for(const [key,map] of [['kind',worldKinds],['topic',worldTopics]])
+  for(const [value,label] of Object.entries(map))we(key).add(new Option(label,value));
+for(const key of ['kind','topic','search'])we(key).addEventListener('input',()=>{worldLimit=10;worldFilter();});
+we('more').onclick=()=>{worldLimit+=15;worldFilter();};
+
+const TAB_IDS = ['score', 'index', 'macro', 'oos', 'world'];
 function goPane(id){
   showTab(id);
   document.getElementById('tab-'+id).focus({preventScroll:true});
@@ -2167,6 +2335,7 @@ function resetToTodayData(){
   loadTodayData().then(()=>{ afterLoad(); loadOos(); loadScoreHistory(); });
 }
 function afterLoad(){
+  worldRecords=null;renderWorld();
   watchDelivery();
   lastGuidanceHold = guidanceHold(todayData);
   renderVersion();
@@ -2941,7 +3110,7 @@ const GLOSS_MATCH = (() => {
   const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return {map, re: new RegExp(pairs.map(p => esc(p[0])).join('|'), 'g')};
 })();
-const TERM_SKIP = 'summary,button,script,style,textarea,input,select,svg,.term,#tip,.tab-btn,h1,#glossary,.sub,.dq-badge,option,.src';
+const TERM_SKIP = '#pane-world,summary,button,script,style,textarea,input,select,svg,.term,#tip,.tab-btn,h1,#glossary,.sub,.dq-badge,option,.src';
 const TERM_BLOCK = '.explain,.note,.macro-act,#macro-strategy,.notice,.oos-msg,li,p,.lbl,.name,.dir-labels,.val,.oos-card,#whatis,#data-banner,div';
 const isLatin = ch => /[A-Za-z0-9]/.test(ch || '');
 let termBusy = false;
